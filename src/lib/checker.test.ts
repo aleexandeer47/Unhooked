@@ -60,6 +60,19 @@ describe("¿Es estafa? (reglas)", () => {
     expect(checkMessage("Tu factura de agua del mes está disponible en la app.").risk).toBe("bajo");
   });
 
+  it("reconoce la carnada de dinero fácil en redes que te lleva a privado", () => {
+    const post = "Niraj Vishwakarma\n@mr_nirajkumar07\n2h\nNeed $5000?\n\nComment “YES” and check your DMs 💰";
+    expect(ids(post)).toEqual(expect.arrayContaining(["easy-money", "go-private"]));
+    expect(checkMessage(post).risk).toBe("alto");
+    const es = "¿Necesitas $3000? Préstamos rápidos sin buró. Comenta SÍ y revisa tus mensajes";
+    expect(ids(es)).toEqual(expect.arrayContaining(["easy-money", "go-private"]));
+    expect(checkMessage(es).risk).toBe("alto");
+    expect(checkMessage("Escríbeme por WhatsApp, te presto $500 sin requisitos").risk).toBe("alto");
+    // Publicaciones normales no se marcan
+    expect(checkMessage("Comenta qué te pareció el video y compártelo con tu familia").risk).toBe("bajo");
+    expect(checkMessage("Do you need a ride tomorrow? Comment below if you're coming to the meetup").risk).toBe("bajo");
+  });
+
   it("cada señal tiene explicación en los dos idiomas", () => {
     expect(Object.keys(FLAG_TEXT.en).sort()).toEqual(Object.keys(FLAG_TEXT.es).sort());
   });

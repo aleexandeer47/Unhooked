@@ -33,7 +33,9 @@ export type FlagId =
   | "attachment"
   | "remote"
   | "identity"
-  | "bank-data";
+  | "bank-data"
+  | "easy-money"
+  | "go-private";
 
 export interface Flag {
   id: FlagId;
@@ -74,6 +76,10 @@ const RULES: { id: FlagId; weight: number; re: RegExp }[] = [
   { id: "prize", weight: 3, re: P("ganaste|has ganado|felicidades|premio|sorteo|seleccionad[oa]|bono de \\$|reembolso de \\$|devoluci[oó]n de \\$|encuesta (pagada|remunerada)|(te |le )?pag(amos|an|ar[aá]n?) \\$?\\d+|\\$\\d+ por (responder|llenar|completar|contestar)|promete \\$", "you('ve| have)? won(?!['’]t)\\b|congratulations|prize|winner|selected|giveaway|refund of \\$|bonus of \\$|\\$\\d+ (government )?grant|paid survey|\\$\\d+ for (answering|completing|filling)|we('ll)? pay you \\$?\\d+") },
   // Datos de la cuenta bancaria para "depositarte" un premio o pago
   { id: "bank-data", weight: 3, re: P("cuenta de cobro|n[uú]mero de (tu |su )?cuenta|selecciona (tu|su) banco|nombre del beneficiario|datos bancarios", "bank account (number|details)|account number|select your bank|beneficiary name|banking details") },
+  // Ofrecen dinero o préstamos a desconocidos en redes ("¿Necesitas $5000?", "préstamo sin buró")
+  { id: "easy-money", weight: 3, re: P("necesitas (un )?(\\$\\s?\\d|dinero|un pr[eé]stamo|efectivo)|pr[eé]stamos? (r[aá]pidos?|f[aá]cil(es)?|inmediatos?|sin (requisitos|bur[oó]|fiador|aval))|dinero (r[aá]pido|f[aá]cil|extra sin)|te (presto|regalo|doy|mando) \\$?\\s?\\d|sin (inversi[oó]n|requisitos)|ayuda econ[oó]mica|multiplica (tu|tus) \\$|convierte (tus )?\\$\\s?\\d", "need (a )?(\\$\\s?\\d|money|cash|a loan)|(quick|fast|instant|easy) (cash|loan|money)|no credit check|loans? (approved|available)|free money|i('ll| will)? ?(send|give|lend) you \\$|financial (help|assistance)|flip (your )?\\$|cash ?app|turn (your )?\\$\\s?\\d") },
+  // Te llevan a privado: "comenta SÍ", "revisa tus DM", "escríbeme por WhatsApp", "link en mi bio"
+  { id: "go-private", weight: 3, re: P("coment(a|e|en|ar)\\s*[\"“'«]?(s[ií]|quiero|info|yo|me interesa|dm)\\b|(revisa|checa|mira|ve) (tus|tu|el|los) (dms?|mensajes( directos)?|privados?|inbox|bandeja)|escr[ií]be(me|nos)( (al|por|un|a mi))? ?(dm|privado|interno|inbox|whatsapp|wsp|telegram)|m[aá]nda(me|nos) (un )?(dm|mensaje|inbox|whatsapp)|(link|enlace) en (mi |la )?(bio|perfil)|(al|por) (dm|privado|interno)\\b", "comment\\s*[\"“'«]?(yes|me|info|interested|dm|now)\\b|check (your|my) (dms?|inbox|messages)|dm me|inbox me|(text|message|contact) me (on|via|at) (whatsapp|telegram|signal)|link in (my )?bio|slide into (my|your) dms") },
   { id: "job", weight: 3, re: P("trabajo desde casa|gana \\$?\\d+ (al d[ií]a|diarios)|dando (me gusta|likes)|tareas vip|sin experiencia", "work from home|earn \\$?\\d+ (a|per) day|liking videos|vip tasks|no experience needed") },
   { id: "new-number", weight: 3, re: P("(este es|es) mi (n[uú]mero|cel) nuevo|cambi[eé] de n[uú]mero|se me (cay[oó]|arruin[oó]|perdi[oó]) el cel", "(this is )?my new number|i changed my number|i (dropped|lost|broke) my phone") },
   { id: "secrecy", weight: 2, re: P("no le digas a nadie|que quede entre nosotros|confidencial|no (me )?llames|no puedo hablar", "don'?t tell anyone|keep (this|it) between us|confidential|don'?t call( me)?|can'?t talk") },
@@ -185,6 +191,8 @@ export const FLAG_TEXT: Record<Lang, Record<FlagId, { title: string; why: string
     remote: { title: "Pide instalar una app o dar acceso remoto", why: "Con acceso remoto pueden controlar tu computadora o celular y tu banca." },
     identity: { title: "Pide foto de tu documento o una selfie", why: "Con tu documento y una selfie pueden abrir cuentas o pedir préstamos a tu nombre. Solo se suben dentro de la app oficial." },
     "bank-data": { title: "Pide los datos de tu cuenta bancaria", why: "Para “depositarte” un premio o un pago te piden tu cuenta y tu banco. Con eso intentan entrar a tu cuenta o usarla para mover dinero de estafas." },
+    "easy-money": { title: "Ofrece dinero o un préstamo fácil", why: "Nadie regala ni presta dinero a desconocidos por redes sociales. Después te piden un “pago por trámite” o tus datos bancarios, y el dinero nunca llega." },
+    "go-private": { title: "Te lleva a mensajes privados", why: "“Comenta SÍ”, “revisa tus DM” o “escríbeme por WhatsApp”: buscan sacarte de la publicación para engañarte donde nadie más lo ve. Las empresas reales no dan préstamos ni premios por DM." },
   },
   en: {
     "link-odd-tld": { title: "Link with a suspicious ending", why: "Endings like .top, .xyz, .click or .shop are cheap and widely used in scams. Banks and governments almost never use them." },
@@ -212,5 +220,7 @@ export const FLAG_TEXT: Record<Lang, Record<FlagId, { title: string; why: string
     remote: { title: "Asks you to install an app or give remote access", why: "With remote access they can control your computer or phone and your banking." },
     identity: { title: "Asks for a photo of your ID or a selfie", why: "With your ID and a selfie they can open accounts or take out loans in your name. Upload them only inside the official app." },
     "bank-data": { title: "Asks for your bank account details", why: "To “deposit” a prize or payment they ask for your account and bank. They use it to try to get into your account or to move scam money through it." },
+    "easy-money": { title: "Offers money or an easy loan", why: "Nobody gives or lends money to strangers on social media. Next they ask for a “processing fee” or your bank details, and the money never arrives." },
+    "go-private": { title: "Pulls you into private messages", why: "“Comment YES”, “check your DMs” or “text me on WhatsApp”: they want you out of the public post so they can trick you where nobody else sees. Real companies don't give loans or prizes by DM." },
   },
 };
