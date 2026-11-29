@@ -63,9 +63,9 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
           {children}
           <Suspense>
             <VisitBeacon />
+            <InstallBubble />
           </Suspense>
           <RegisterSW />
-          <InstallBubble />
           <Analytics />
         </LangProvider>
       </body>
