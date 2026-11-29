@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { Analytics } from "@/components/analytics/Analytics";
 import { LangProvider } from "@/components/i18n/LangProvider";
 import { THEME_SCRIPT } from "@/components/theme/theme";
-import { RegisterSW } from "@/components/pwa/Pwa";
+import { InstallBubble, RegisterSW } from "@/components/pwa/Pwa";
 import { VisitBeacon } from "@/components/VisitBeacon";
 import { LANGS } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
@@ -65,6 +65,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
             <VisitBeacon />
           </Suspense>
           <RegisterSW />
+          <InstallBubble />
           <Analytics />
         </LangProvider>
       </body>

@@ -68,6 +68,12 @@ function loadGtm(id: string) {
   document.head.appendChild(s);
 }
 
+/** true mientras el aviso de cookies está en pantalla (para que otros avisos flotantes esperen su turno). */
+export function useCookieNoticeOpen() {
+  const choice = useSyncExternalStore(subscribe, read, () => "denied" as Choice);
+  return process.env.NODE_ENV === "production" && !!SITE.gtmId && choice === null;
+}
+
 /** Aviso de cookies + carga de Google Tag Manager cuando hay permiso (solo en producción). */
 export function Analytics() {
   const t = useT();
