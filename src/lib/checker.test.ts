@@ -64,6 +64,9 @@ describe("¿Es estafa? (reglas)", () => {
     const post = "Niraj Vishwakarma\n@mr_nirajkumar07\n2h\nNeed $5000?\n\nComment “YES” and check your DMs 💰";
     expect(ids(post)).toEqual(expect.arrayContaining(["easy-money", "go-private"]));
     expect(checkMessage(post).risk).toBe("alto");
+    // Se muestra la cifra completa, no solo el primer dígito
+    expect(checkMessage(post).flags.find((f) => f.id === "easy-money")?.match).toBe("Need $5000");
+    expect(checkMessage("Te presto $1,500.50.").flags.find((f) => f.id === "easy-money")?.match).toBe("Te presto $1,500.50");
     const es = "¿Necesitas $3000? Préstamos rápidos sin buró. Comenta SÍ y revisa tus mensajes";
     expect(ids(es)).toEqual(expect.arrayContaining(["easy-money", "go-private"]));
     expect(checkMessage(es).risk).toBe("alto");
