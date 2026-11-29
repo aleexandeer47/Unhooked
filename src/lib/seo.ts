@@ -51,10 +51,14 @@ export const PRIVATE_PATHS = [
 /** Dirección absoluta en el dominio oficial. */
 export const absolute = (path: string) => `${SITE.url}${path || "/"}`;
 
-/** Las versiones de una página en cada idioma; "x-default" es la dirección sin idioma (elige según el navegador). */
+/**
+ * Las versiones de una página en cada idioma. "x-default" apunta a la versión en español (el idioma
+ * principal) y no a la dirección sin idioma: esa declara como canónica la versión /es, y si el
+ * hreflang la señalara a ella Google recibiría señales contradictorias y elegiría otra canónica.
+ */
 export const languageUrls = (path: string) => ({
   ...Object.fromEntries(LANGS.map((l) => [l, `/${l}${path}`])),
-  "x-default": path || "/",
+  "x-default": `/es${path}`,
 });
 
 /**
