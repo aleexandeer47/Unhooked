@@ -108,10 +108,10 @@ async function Dashboard() {
       </Suspense>
 
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <p className="eyebrow">{t("Tu expediente", "Your record")}</p>
-          <h1 className="mt-2 font-display text-3xl font-semibold sm:text-4xl">
-            {t("Hola", "Hi")}, {user.name.split(" ")[0]}
+          <h1 className="mt-2 break-words font-display text-3xl font-semibold sm:text-4xl">
+            {t("Hola", "Hi")}, {user.name}
           </h1>
         </div>
         {user.isPro ? (

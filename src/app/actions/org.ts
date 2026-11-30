@@ -259,7 +259,7 @@ export async function familyCheckout(form: FormData) {
   const { orgs, users } = await collections();
   let org = user.org ? await orgs.findOne({ _id: user.org._id, ownerId: user._id, kind: "familia" }) : null;
   if (!org) {
-    const name = String(form.get("name") ?? "").trim().replace(/\s+/g, " ").slice(0, 60) || t(`Familia de ${user.name.split(" ")[0]}`, `${user.name.split(" ")[0]}'s family`);
+    const name = String(form.get("name") ?? "").trim().replace(/\s+/g, " ").slice(0, 60) || t(`Familia de ${user.name}`, `${user.name}'s family`);
     const doc = {
       _id: new ObjectId(),
       kind: "familia" as const,
