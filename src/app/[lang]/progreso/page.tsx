@@ -6,7 +6,6 @@ import { Suspense } from "react";
 import { logout } from "@/app/actions/auth";
 import { HistoryChart } from "@/components/progress/HistoryChart";
 import { PasswordNotice } from "@/components/progress/PasswordNotice";
-import { PendingRunSaver } from "@/components/progress/PendingRunSaver";
 import { SkillRadar } from "@/components/progress/SkillRadar";
 import { PageShell } from "@/components/SiteHeader";
 import { ShareAchievement } from "@/components/share/ShareAchievement";
@@ -104,7 +103,6 @@ async function Dashboard() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
-      <PendingRunSaver />
       <Suspense>
         <PasswordNotice />
       </Suspense>

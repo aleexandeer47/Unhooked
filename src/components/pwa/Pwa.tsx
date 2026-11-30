@@ -113,8 +113,8 @@ const wasDismissed = () => {
     return false;
   }
 };
-// Pantallas con su propia barra de abajo (lecciones, simulador) o que no son para el público
-const HIDE_ON = /^\/(es|en)\/(ruta\/[^/]+|simulador|simulacro|admin|pago|empresa\/informe)/;
+// Con o sin /es o /en delante. Pantallas con su propia barra de abajo (lecciones, simulador) o que no son para el público
+const HIDE_ON = /^(?:\/(?:es|en))?\/(?:ruta\/[^/]+|simulador|simulacro|admin|pago|empresa\/informe)/;
 
 /** Burbuja flotante abajo a la derecha, solo en celulares y tabletas. */
 export function InstallBubble() {

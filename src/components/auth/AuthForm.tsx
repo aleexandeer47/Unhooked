@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useActionState, useId, useState } from "react";
 import { login, signup, type AuthState } from "@/app/actions/auth";
+import { GuestFormField } from "@/components/guest/Guest";
 import { useT } from "@/components/i18n/LangProvider";
 import { ConsentChecks } from "@/components/legal/ConsentChecks";
 
@@ -21,6 +22,7 @@ export function AuthForm({ mode, admin = false }: { mode: "login" | "signup"; ad
   return (
     <form action={action} className="space-y-4" noValidate={false}>
       <input type="hidden" name="next" value={next} />
+      {!admin && <GuestFormField signup={isSignup} />}
       {isSignup && (
         <Field id={`${id}-name`} label={t("Tu nombre", "Your name")}>
           <input

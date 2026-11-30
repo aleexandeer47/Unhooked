@@ -3,10 +3,14 @@
 import { ArrowRight, Check, HeartCrack, Mail, MessageSquare, Phone, Smartphone, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { answerGuestExercise } from "@/app/actions/guest";
 import { answerExercise, completeLesson, startLesson, type AnswerResult, type CompleteResult } from "@/app/actions/path";
+import { GuestSave } from "@/components/guest/Guest";
+import { updateGuest } from "@/components/guest/store";
 import { useLang, useT } from "@/components/i18n/LangProvider";
 import { ListenButton } from "@/components/theme/SimpleMode";
 import { SoundToggle } from "@/components/theme/SoundToggle";
+import { GUEST_LESSONS, lessonXp } from "@/lib/guest";
 import type { T } from "@/lib/i18n";
 import type { ExerciseChoice, PublicExercise } from "@/lib/path/content";
 import { fmtWait, type LivesView } from "@/lib/lives";
@@ -28,12 +32,15 @@ interface Props {
   initialLives: LivesView;
   /** Si esta lección cierra una zona: su índice (al terminarla se baja a la siguiente con la cinemática) */
   zone?: number;
+  /** Sin cuenta: no usa vidas y el avance queda en este navegador hasta que se registre */
+  guest?: boolean;
 }
 
-export function LessonPlayer({ lesson, initialLives, zone }: Props) {
+export function LessonPlayer({ lesson, initialLives, zone, guest = false }: Props) {
   // Cinemática de la inmersión al cerrar una zona por primera vez (y para volver a verla)
   const [cine, setCine] = useState(false);
-  const [phase, setPhase] = useState<Phase>("loading");
+  const [phase, setPhase] = useState<Phase>(guest ? "playing" : "loading");
+  const [guestAnswers, setGuestAnswers] = useState<Record<string, { choice: ExerciseChoice; correct: boolean }>>({});
   const [i, setI] = useState(0);
   const [lives, setLives] = useState(initialLives);
   const [choice, setChoice] = useState<ExerciseChoice | null>(null);
@@ -49,6 +56,7 @@ export function LessonPlayer({ lesson, initialLives, zone }: Props) {
   const t = useT();
 
   useEffect(() => {
+    if (guest) return;
     startLesson(lesson.id).then((r) => {
       if (r.ok) {
         setLives(r.lives);
@@ -58,13 +66,23 @@ export function LessonPlayer({ lesson, initialLives, zone }: Props) {
         setPhase("no-lives");
       } else setPhase("error");
     });
-  }, [lesson.id]);
+  }, [lesson.id, guest]);
 
   const submit = useCallback(
     async (c: ExerciseChoice) => {
       if (busy || phase !== "playing") return;
       setBusy(true);
       setChoice(c);
+      if (guest) {
+        const g = await answerGuestExercise(lesson.id, ex.id, c).catch(() => null);
+        setBusy(false);
+        if (!g?.ok) return setPhase("error");
+        if (g.correct) sfx.correct();
+        else sfx.wrong();
+        setGuestAnswers((a) => ({ ...a, [ex.id]: { choice: c, correct: g.correct } }));
+        setFb({ ...g, lives: initialLives });
+        return setPhase("feedback");
+      }
       const r = await answerExercise(lesson.id, ex.id, c);
       setBusy(false);
       if (!r.ok) {
@@ -80,7 +98,7 @@ export function LessonPlayer({ lesson, initialLives, zone }: Props) {
       setLives(r.lives);
       setPhase("feedback");
     },
-    [busy, phase, lesson.id, ex],
+    [busy, phase, lesson.id, ex, guest, initialLives],
   );
 
   const next = useCallback(async () => {
@@ -97,6 +115,22 @@ export function LessonPlayer({ lesson, initialLives, zone }: Props) {
       setPhase("playing");
       return;
     }
+    if (guest) {
+      const all = Object.entries(guestAnswers);
+      const correct = all.filter(([, a]) => a.correct).length;
+      const xp = lessonXp(correct);
+      let firstTime = true;
+      updateGuest((g) => {
+        // Cuenta la primera vez; repetir no cambia lo que se va a guardar
+        firstTime = !g.lessons[lesson.id];
+        if (firstTime) g.lessons[lesson.id] = { answers: Object.fromEntries(all.map(([id, a]) => [id, a.choice])), xp };
+      });
+      sfx.complete();
+      setResult({ ok: true, xp: firstTime ? xp : 0, correct, total, firstTime, nextLessonId: GUEST_LESSONS[GUEST_LESSONS.indexOf(lesson.id) + 1] ?? null });
+      setPhase("done");
+      if (zone !== undefined && firstTime) window.setTimeout(() => setCine(true), 900);
+      return;
+    }
     setBusy(true);
     const r = await completeLesson(lesson.id);
     setBusy(false);
@@ -106,7 +140,7 @@ export function LessonPlayer({ lesson, initialLives, zone }: Props) {
       setPhase("done");
       if (zone !== undefined && r.firstTime) window.setTimeout(() => setCine(true), 900);
     } else setPhase("error");
-  }, [phase, lives, i, total, lesson.id, zone]);
+  }, [phase, lives, i, total, lesson.id, zone, guest, guestAnswers]);
 
   // Teclado: 1-4 elige, P/L en veredictos, Enter continúa
   useEffect(() => {
@@ -172,15 +206,18 @@ export function LessonPlayer({ lesson, initialLives, zone }: Props) {
         </div>
         {!result.firstTime && (
           <p className="mt-4 text-sm text-fog">
-            {t("Repaso: ganas la mitad de XP por lección repetida.", "Review: you earn half the XP for a repeated lesson.")}
+            {guest
+              ? t("Ya habías hecho esta lección: cuenta tu primer intento.", "You already did this lesson: your first try counts.")
+              : t("Repaso: ganas la mitad de XP por lección repetida.", "Review: you earn half the XP for a repeated lesson.")}
           </p>
         )}
+        {guest && <GuestSave gained={result.xp} next={result.nextLessonId ? `/ruta/${result.nextLessonId}` : "/ruta"} always={!result.nextLessonId} className="mt-6" />}
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
           {result.nextLessonId ? (
             <Link href={`/ruta/${result.nextLessonId}`} className="btn btn-primary h-12 px-6">
               {t("Siguiente lección", "Next lesson")} <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden />
             </Link>
-          ) : (
+          ) : guest ? null : (
             <Link href="/ranking" className="btn btn-primary h-12 px-6">
               {t("Ver el ranking", "See the leaderboard")}
             </Link>
@@ -211,7 +248,7 @@ export function LessonPlayer({ lesson, initialLives, zone }: Props) {
           <div className="h-full rounded-full bg-ok transition-[width] duration-500 ease-[var(--ease-out)]" style={{ width: `${progress}%` }} />
         </div>
         <SoundToggle />
-        <Hearts lives={lives} compact />
+        {!guest && <Hearts lives={lives} compact />}
       </div>
 
       {phase === "loading" || !ex ? (

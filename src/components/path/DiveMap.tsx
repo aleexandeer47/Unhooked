@@ -42,7 +42,7 @@ export const zoneOf = (i: number, lang: Lang = "es") => {
 const ROW = 150; // distancia vertical entre lecciones
 const TAIL = 40;
 
-/** "area": lección abierta por el área que le asignó su empresa, fuera del orden normal */
+/** "area": lección abierta fuera del orden normal (por el área que le asignó su empresa, o de prueba sin cuenta) */
 type State = "done" | "current" | "area" | "locked";
 export interface DiveLesson {
   id: string;
@@ -324,11 +324,13 @@ export function DiveMap({
                       : l.state === "current"
                         ? loggedIn
                           ? t(`${l.questions} preguntas · ¡bucea!`, `${l.questions} questions · dive in!`)
-                          : t("Crea tu cuenta para empezar", "Sign up to start")
+                          : t(`${l.questions} preguntas · sin cuenta`, `${l.questions} questions · no account`)
                         : l.state === "done"
                           ? t("Repasar", "Review")
                           : l.state === "area"
-                            ? t(`De tu área · ${l.questions} preguntas`, `For your team · ${l.questions} questions`)
+                            ? loggedIn
+                              ? t(`De tu área · ${l.questions} preguntas`, `For your team · ${l.questions} questions`)
+                              : t(`${l.questions} preguntas · sin cuenta`, `${l.questions} questions · no account`)
                             : t(`${l.questions} preguntas`, `${l.questions} questions`)}
                   </span>
                 </span>

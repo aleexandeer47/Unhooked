@@ -4,10 +4,14 @@ import { Check, Flame, Lightbulb, X, Zap } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { answerDaily, type DailyResult } from "@/app/actions/daily";
+import { GuestSave } from "@/components/guest/Guest";
+import { updateGuest } from "@/components/guest/store";
 import { useT } from "@/components/i18n/LangProvider";
 import { MessageCard } from "@/components/MessageCard";
 import { ShareButtons } from "@/components/share/ShareButtons";
 import type { PublicDailyCase } from "@/lib/daily";
+import { dayKey } from "@/lib/dayKey";
+import { GUEST_DAILY_XP } from "@/lib/guest";
 import { sfx } from "@/lib/sfx";
 import { SITE } from "@/lib/site";
 
@@ -54,6 +58,13 @@ export function DailyCard({
     if (r.ok) {
       if (r.correct) sfx.correct(r.streak ?? 0);
       else sfx.wrong();
+      if (!loggedIn) {
+        // Sin cuenta: cuenta la primera respuesta del día
+        const day = dayKey();
+        updateGuest((g) => {
+          if (g.daily?.day !== day) g.daily = { day, choice, xp: r.correct ? GUEST_DAILY_XP.correct : GUEST_DAILY_XP.wrong };
+        });
+      }
       setDone({ ...r, choice });
     } else setError(r.error);
   }
@@ -105,6 +116,8 @@ export function DailyCard({
         </div>
       )}
 
+      {done && !loggedIn && <GuestSave gained={done.correct ? GUEST_DAILY_XP.correct : GUEST_DAILY_XP.wrong} next="/diaria" />}
+
       {done && (
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="rounded-3xl border border-desk-line bg-desk-2 p-5">
@@ -126,15 +139,15 @@ export function DailyCard({
               </>
             ) : (
               <>
-                <p className="font-semibold">{t("Guarda tu racha", "Save your streak")}</p>
+                <p className="flex items-center gap-2 font-semibold">
+                  <Flame className="h-5 w-5 text-[#f97316]" strokeWidth={2} aria-hidden />
+                  {t("Llevas 1 día", "You're on day 1")}
+                </p>
                 <p className="mt-1 text-sm text-fog">
-                  {t(
-                    "Con una cuenta gratis sumas XP y llevas la cuenta de tus días seguidos.",
-                    "With a free account you earn XP and keep count of your days in a row.",
-                  )}
+                  {t("Con una cuenta gratis guardas tu racha: vuelve mañana y no la pierdas.", "A free account saves your streak: come back tomorrow and don't lose it.")}
                 </p>
                 <Link href="/registro?next=/diaria" className="btn btn-primary mt-3 h-10 px-4 text-sm">
-                  {t("Crear cuenta gratis", "Sign up free")}
+                  {t("Guardar mi racha", "Save my streak")}
                 </Link>
               </>
             )}

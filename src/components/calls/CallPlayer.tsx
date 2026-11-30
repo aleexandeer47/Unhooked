@@ -4,8 +4,11 @@ import { HelpCircle, Phone, PhoneIncoming, PhoneOff, ShieldAlert, ShieldCheck, S
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { finishCall } from "@/app/actions/calls";
+import { GuestSave } from "@/components/guest/Guest";
+import { updateGuest } from "@/components/guest/store";
 import { useLang, useT } from "@/components/i18n/LangProvider";
 import { CALL_BY_ID, callXp, randomCall, type CallEnd, type CallScenario, type CallVerdict } from "@/lib/calls";
+import { dayKey } from "@/lib/dayKey";
 import { sfx } from "@/lib/sfx";
 import { speak as speakText, stopSpeaking } from "@/lib/voice";
 
@@ -90,7 +93,14 @@ export function CallPlayer({ unlocked, loggedIn, isPro }: { unlocked: string[]; 
     const good = outcome !== "fell" && outcome !== "declined" && preview === 20;
     if (good) sfx.correct();
     else if (outcome !== "declined") sfx.wrong();
-    setEnd({ outcome, verdict, note, xp: loggedIn ? null : 0 });
+    if (!loggedIn) {
+      // Sin cuenta: cuenta el primer intento de la llamada del día
+      const day = dayKey();
+      updateGuest((g) => {
+        if (g.call?.day !== day) g.call = { day, id: call.id, outcome, verdict, xp: preview };
+      });
+    }
+    setEnd({ outcome, verdict, note, xp: loggedIn ? null : preview });
     setPhase("end");
     setPlayed((n) => n + 1);
     if (loggedIn) {
@@ -256,6 +266,8 @@ export function CallPlayer({ unlocked, loggedIn, isPro }: { unlocked: string[]; 
           )}
         </div>
       </div>
+
+      {end && !loggedIn && <GuestSave gained={end.xp ?? 0} next="/llamadas" className="mt-6" />}
 
       {end && (
         <div className={`pop-in mt-6 rounded-3xl p-6 text-ink ${TONE_CLS[tone as keyof typeof TONE_CLS]}`}>

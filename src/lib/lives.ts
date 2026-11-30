@@ -20,6 +20,9 @@ export interface LivesView {
   fullInMs: number | null;
 }
 
+/** Vidas infinitas (Pro y las lecciones sin cuenta). */
+export const INFINITE_LIVES: LivesView = { count: MAX_LIVES, max: MAX_LIVES, infinite: true, nextInMs: null, fullInMs: null };
+
 /** Aplica la regeneración transcurrida y devuelve el estado normalizado. */
 export function regen(state: LivesState | null | undefined, now = new Date()): LivesState {
   if (!state) return { count: MAX_LIVES, updatedAt: now };
@@ -34,7 +37,7 @@ export function regen(state: LivesState | null | undefined, now = new Date()): L
 }
 
 export function view(state: LivesState | null | undefined, isPro: boolean, now = new Date()): LivesView {
-  if (isPro) return { count: MAX_LIVES, max: MAX_LIVES, infinite: true, nextInMs: null, fullInMs: null };
+  if (isPro) return INFINITE_LIVES;
   const s = regen(state, now);
   if (s.count >= MAX_LIVES) return { count: MAX_LIVES, max: MAX_LIVES, infinite: false, nextInMs: null, fullInMs: null };
   const nextInMs = REGEN_MS - (now.getTime() - s.updatedAt.getTime());

@@ -6,6 +6,7 @@ import { requestT } from "@/lib/i18n-server";
 import { consentError, readConsent, recordConsents } from "@/lib/server/consent";
 import { collections } from "@/lib/server/db";
 import { DUMMY_HASH, hashPassword, verifyPassword } from "@/lib/server/password";
+import { claimGuestFor } from "@/lib/server/guest";
 import { createSession, destroySession } from "@/lib/server/session";
 
 export interface AuthState {
@@ -20,6 +21,15 @@ const MAX_ATTEMPTS = 8; // por correo cada 15 minutos (TTL en login_attempts)
 function safeNext(v: FormDataEntryValue | null) {
   const s = typeof v === "string" ? v : "";
   return s.startsWith("/") && !s.startsWith("//") && !s.startsWith("/\\") ? s : "/progreso";
+}
+
+/** Lo que hizo sin cuenta. Va antes de redirigir para que la página siguiente ya lo vea; si falla, lo reintenta GuestSync. */
+async function claimGuest(userId: ObjectId, raw: FormDataEntryValue | null) {
+  try {
+    await claimGuestFor(userId, raw);
+  } catch (e) {
+    console.error("[invitado] no se pudo pasar el progreso", e);
+  }
 }
 
 const str = (v: FormDataEntryValue | null) => (typeof v === "string" ? v.trim() : "");
@@ -63,6 +73,7 @@ export async function signup(_prev: AuthState, form: FormData): Promise<AuthStat
     throw e;
   }
   await createSession(_id);
+  await claimGuest(_id, form.get("guest"));
   redirect(safeNext(form.get("next")));
 }
 
@@ -86,6 +97,7 @@ export async function login(_prev: AuthState, form: FormData): Promise<AuthState
 
   await loginAttempts.deleteMany({ email });
   await createSession(user._id);
+  await claimGuest(user._id, form.get("guest"));
   redirect(safeNext(form.get("next")));
 }
 

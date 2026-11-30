@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useSyncExternalStore } from "react";
+import { useGuest } from "@/components/guest/store";
 import { useT } from "@/components/i18n/LangProvider";
 
 /*
@@ -39,27 +40,34 @@ const noop = () => () => {};
 
 export function GuestLinks({ forget = false }: { forget?: boolean }) {
   const t = useT();
+  const { xp } = useGuest();
   useEffect(() => {
     if (!forget) return;
     try {
       localStorage.removeItem(KEY);
     } catch {}
   }, [forget]);
-  // En celular no caben dos botones: solo "Entrar" (desde ahí también se crea la cuenta).
+  // En celular no caben dos botones: solo "Entrar" (desde ahí también se crea la cuenta) o guardar lo ganado sin cuenta.
   // El mostrar/ocultar va en un contenedor: la clase .btn fija su propio display y ganaría.
   return (
     <>
       <span className="sm:hidden">
-        <Link href="/entrar" className="btn btn-primary h-9 whitespace-nowrap px-4 text-sm">
-          {t("Entrar", "Log in")}
-        </Link>
+        {xp > 0 ? (
+          <Link href="/registro?next=/progreso" className="btn btn-primary h-9 whitespace-nowrap px-3 text-sm">
+            {t(`Guardar ${xp} XP`, `Save ${xp} XP`)}
+          </Link>
+        ) : (
+          <Link href="/entrar" className="btn btn-primary h-9 whitespace-nowrap px-4 text-sm">
+            {t("Entrar", "Log in")}
+          </Link>
+        )}
       </span>
       <span className="hidden items-center gap-2 sm:flex">
         <Link href="/entrar" className="rounded-lg px-2 py-2 font-medium text-chalk transition-colors hover:text-brand">
           {t("Entrar", "Log in")}
         </Link>
-        <Link href="/registro" className="btn btn-primary h-10 whitespace-nowrap px-5 text-sm">
-          {t("Crear cuenta gratis", "Sign up free")}
+        <Link href={xp > 0 ? "/registro?next=/progreso" : "/registro"} className="btn btn-primary h-10 whitespace-nowrap px-5 text-sm">
+          {xp > 0 ? t(`Guardar mis ${xp} XP`, `Save my ${xp} XP`) : t("Crear cuenta gratis", "Sign up free")}
         </Link>
       </span>
     </>

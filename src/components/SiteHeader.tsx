@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { CookiePrefsLink } from "@/components/analytics/Analytics";
 import { AccountFallback, AccountPill, GuestLinks } from "@/components/auth/HeaderAccount";
+import { GuestSync } from "@/components/guest/Guest";
 import { LangSwitch } from "@/components/i18n/LangProvider";
 import { InstallApp } from "@/components/pwa/Pwa";
 import { SettingsMenu } from "@/components/settings/SettingsMenu";
@@ -46,7 +47,12 @@ export function Logo() {
 async function UserNav() {
   const user = await getCurrentUser();
   if (!user) return <GuestLinks forget />;
-  return <AccountPill initial={user.name.slice(0, 1).toUpperCase()} pro={user.isPro} remember />;
+  return (
+    <>
+      <AccountPill initial={user.name.slice(0, 1).toUpperCase()} pro={user.isPro} remember />
+      <GuestSync />
+    </>
+  );
 }
 
 export async function SiteHeader() {

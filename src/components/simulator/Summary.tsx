@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { saveRun, type RunInput } from "@/app/actions/runs";
+import { GuestSave } from "@/components/guest/Guest";
+import { updateGuest } from "@/components/guest/store";
 import { useLang, useT } from "@/components/i18n/LangProvider";
 import type { T } from "@/lib/i18n";
 import { categoryLabels } from "@/lib/scenarios/categories";
@@ -48,8 +50,6 @@ function rating(score: number, t: T) {
 const R = 70;
 const C = 2 * Math.PI * R;
 
-export const PENDING_RUN_KEY = "ciberlearn:pendingRun";
-
 type SaveState = "saving" | "saved" | "guest" | "error";
 
 export function Summary({
@@ -65,12 +65,14 @@ export function Summary({
 }) {
   const { score, correctVerdicts, categories } = summarize(scenarios, results);
   const shown = useCountUp(score, 1200, 0);
+  // Igual que xpFromRun en el servidor
+  const runXp = Math.round(results.reduce((a, x) => a + x.points, 0) / 10);
   const lang = useLang();
   const t = useT();
   const L = categoryLabels(lang);
   const r = rating(score, t);
   const [copied, setCopied] = useState(false);
-  const [save, setSave] = useState<{ state: SaveState; msg?: string }>({ state: "saving" });
+  const [save, setSave] = useState<{ state: SaveState; msg?: string; xp?: number; capped?: boolean }>({ state: "saving" });
   const sent = useRef(false);
   // null mientras se guarda la ronda (el servidor responde si la cuenta es Pro)
   const [pro, setPro] = useState<boolean | null>(null);
@@ -81,18 +83,20 @@ export function Summary({
     saveRun(run)
       .then((res) => {
         if (res.ok) {
-          setSave({ state: "saved" });
+          setSave({ state: "saved", xp: res.xp, capped: res.capped });
           setPro(res.isPro);
-        } else if (res.error.startsWith("Inicia sesión") || res.error.startsWith("Log in")) {
-          // Sin cuenta: la guardamos aquí y se sube al registrarse.
-          try {
-            sessionStorage.setItem(PENDING_RUN_KEY, JSON.stringify(run));
-          } catch {}
+        } else if ("guest" in res) {
+          // Sin cuenta: queda en este navegador (la mejor ronda) y pasa a la cuenta al registrarse.
+          const { mode, answers } = run;
+          if (mode === "clasico")
+            updateGuest((g) => {
+              if (!g.run || runXp > g.run.xp) g.run = { input: { mode, answers }, lang, xp: runXp };
+            });
           setSave({ state: "guest" });
         } else setSave({ state: "error", msg: res.error });
       })
       .catch(() => setSave({ state: "error", msg: t("No pudimos guardar la ronda.", "We couldn't save the round.") }));
-  }, [run, t]);
+  }, [run, t, lang, runXp]);
 
   const share = async () => {
     const url = `${window.location.origin}/simulador`;
@@ -119,24 +123,17 @@ export function Summary({
           <div className="pop-in flex flex-col items-start justify-between gap-3 rounded-2xl border border-ok/40 bg-ok/10 px-5 py-4 sm:flex-row sm:items-center">
             <p className="text-sm">
               <strong className="text-ok">{t("Guardado en tu expediente.", "Saved to your record.")}</strong>{" "}
-              {t("Tus skills y tu nivel ya están actualizados.", "Your skills and level are updated.")}
+              {save.xp ? <strong>+{save.xp} XP. </strong> : null}
+              {save.capped
+                ? t("Ya sumaste el XP del simulador de hoy (3 rondas por día).", "You've already earned today's simulator XP (3 rounds a day).")
+                : t("Tus skills y tu nivel ya están actualizados.", "Your skills and level are updated.")}
             </p>
             <Link href="/progreso" className="btn btn-ok shrink-0 px-5 py-2.5 text-sm">
               {t("Ver mi progreso →", "See my progress →")}
             </Link>
           </div>
         )}
-        {save.state === "guest" && (
-          <div className="pop-in flex flex-col items-start justify-between gap-3 rounded-2xl border border-accent/40 bg-hl/10 px-5 py-4 sm:flex-row sm:items-center">
-            <p className="text-sm">
-              <strong className="text-accent">{t("No pierdas este resultado.", "Don't lose this result.")}</strong>{" "}
-              {t("Crea tu cuenta gratis y lo guardamos con tu nivel y tus skills.", "Create your free account and we'll save it with your level and skills.")}
-            </p>
-            <Link href="/registro?next=/progreso" className="btn btn-primary shrink-0 px-5 py-2.5 text-sm">
-              {t("Guardar mi resultado", "Save my result")}
-            </Link>
-          </div>
-        )}
+        {save.state === "guest" && <GuestSave gained={runXp} next="/progreso" always />}
         {save.state === "error" && <p className="rounded-2xl bg-bad/15 px-5 py-3 text-sm text-bad-text">{save.msg}</p>}
       </div>
       <section className="grid items-center gap-8 rounded-3xl border border-desk-line bg-desk-2 p-6 sm:p-10 md:grid-cols-[auto_1fr]">

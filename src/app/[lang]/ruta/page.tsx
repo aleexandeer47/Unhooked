@@ -7,8 +7,10 @@ import { DiveMap, zoneOf, type DiveLesson } from "@/components/path/DiveMap";
 import { DiveReplay } from "@/components/path/DiveReplay";
 import { Hearts } from "@/components/path/Hearts";
 import { ScrollToCurrent } from "@/components/path/ScrollToCurrent";
+import { GuestPathCard } from "@/components/guest/Guest";
 import { PageShell } from "@/components/SiteHeader";
 import { view } from "@/lib/lives";
+import { isGuestLesson } from "@/lib/guest";
 import { getT } from "@/lib/i18n-server";
 import { isUnlocked, LESSON_ORDER, SECTION_2_START, unitsFor } from "@/lib/path/content";
 import { collections } from "@/lib/server/db";
@@ -50,8 +52,8 @@ async function PathMap() {
   const lessons = new Map<string, DiveLesson>();
   for (const unit of UNITS)
     for (const l of unit.lessons) {
-      const state = completed.has(l.id) ? "done" : l.id === current ? "current" : areaOpen.has(l.id) ? "area" : "locked";
-      const href = state === "locked" ? undefined : user ? `/ruta/${l.id}` : `/registro?next=/ruta/${l.id}`;
+      const state = completed.has(l.id) ? "done" : l.id === current ? "current" : areaOpen.has(l.id) || (!user && isGuestLesson(l.id)) ? "area" : "locked";
+      const href = state === "locked" ? undefined : `/ruta/${l.id}`;
       lessons.set(l.id, { id: l.id, title: l.title, questions: l.exercises.length, state, href, ...(l.boss ? { boss: true } : {}) });
     }
 
@@ -130,18 +132,7 @@ async function PathMap() {
             </div>
           </>
         ) : (
-          <div className="rounded-3xl bg-field p-6">
-            <p className="font-semibold">{t("Guarda tu avance", "Save your progress")}</p>
-            <p className="mt-1 text-sm text-graphite">
-              {t(
-                "Crea tu cuenta gratis para empezar la inmersión, ganar XP y entrar al ranking.",
-                "Create your free account to start the dive, earn XP and join the leaderboard.",
-              )}
-            </p>
-            <Link href="/registro?next=/ruta" className="btn btn-primary mt-4 h-11 w-full">
-              {t("Crear cuenta gratis", "Sign up free")}
-            </Link>
-          </div>
+          <GuestPathCard />
         )}
         <Link
           href="/diaria"

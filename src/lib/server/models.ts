@@ -21,6 +21,8 @@ export interface UserDoc {
   /** Vidas de la ruta; la regeneración se calcula al leer (src/lib/lives.ts). */
   lives?: { count: number; updatedAt: Date };
   path?: { completed: string[] };
+  /** Progreso hecho sin cuenta que se pasó a esta (una sola vez): src/lib/server/guest.ts */
+  guestClaim?: { at: Date; xp: number };
   /** Perfil público del ranking: nunca se muestran nombre real ni correo. */
   nickname?: string;
   nicknameLower?: string;

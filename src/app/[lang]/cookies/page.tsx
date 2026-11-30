@@ -26,7 +26,9 @@ export async function generateMetadata(): Promise<Metadata> {
  *  - localStorage ciberlearn-simple       src/components/theme/SimpleMode.tsx
  *  - Cache Storage ciberlearn-*           public/sw.js
  *  - localStorage ciberlearn-visit-day    src/components/VisitBeacon.tsx
- *  - sessionStorage ciberlearn:pendingRun src/components/simulator/Summary.tsx
+ *  - localStorage ciberlearn-guest        src/components/guest/store.ts (progreso sin cuenta)
+ *  - localStorage ciberlearn-guest-later  src/components/guest/Guest.tsx ("Ahora no")
+ *  - localStorage unhooked-install-bubble src/components/pwa/Pwa.tsx
  *  - localStorage ciberlearn-analytics    src/components/analytics/Analytics.tsx (permiso del aviso)
  *  - localStorage ciberlearn-sound        src/lib/sfx.ts (sonidos activados o silenciados)
  *  - localStorage ciberlearn-last-round   src/components/simulator/ClassicRound.tsx (mensajes de la última ronda)
@@ -86,7 +88,9 @@ const COPY: Record<
         type: "Funcional",
       },
       { name: "ciberlearn-visit-day", kind: "Almacenamiento local", purpose: "Guarda solo la fecha de hoy, para contar tu visita una sola vez al día en el total de visitas. No te identifica.", duration: "Se reemplaza cada día", type: "Funcional" },
-      { name: "ciberlearn:pendingRun", kind: "Almacenamiento de sesión", purpose: "Si juegas sin cuenta, guarda el resultado de tu ronda para sumarlo a tu progreso si te registras.", duration: "Hasta que cierres la pestaña", type: "Funcional" },
+      { name: "ciberlearn-guest", kind: "Almacenamiento local", purpose: "Si usas el sitio sin cuenta, guarda tus respuestas de las primeras lecciones, tu mejor ronda del simulador y la estafa y la llamada del día, para pasarlas a tu cuenta si te registras o entras.", duration: "30 días desde la última actividad, o hasta que te registres", type: "Funcional" },
+      { name: "ciberlearn-guest-later", kind: "Almacenamiento local", purpose: "Guarda la fecha en que tocaste “Ahora no” en la invitación a crear cuenta, para no mostrarla otra vez ese día.", duration: "Se reemplaza al volver a tocarlo", type: "Preferencia" },
+      { name: "unhooked-install-bubble", kind: "Almacenamiento local", purpose: "Guarda cuándo cerraste la burbuja para instalar la app, para no mostrarla durante una semana.", duration: "Hasta que la borres", type: "Preferencia" },
       { name: "ciberlearn-analytics", kind: "Almacenamiento local", purpose: "Recuerda si aceptaste o rechazaste la analítica en el aviso de cookies.", duration: "Hasta que la borres o cambies tu decisión", type: "Necesaria" },
       { name: "ciberlearn-sound", kind: "Almacenamiento local", purpose: "Recuerda si silenciaste los efectos de sonido.", duration: "Hasta que la borres", type: "Preferencia" },
       { name: "ciberlearn-last-round", kind: "Almacenamiento local", purpose: "Recuerda qué mensajes te tocaron en la última ronda del simulador, para que la siguiente sea distinta.", duration: "Hasta que la borres", type: "Funcional" },
@@ -134,7 +138,9 @@ const COPY: Record<
         type: "Functional",
       },
       { name: "ciberlearn-visit-day", kind: "Local storage", purpose: "Stores only today's date, so your visit is counted once a day in the total visits. It doesn't identify you.", duration: "Replaced every day", type: "Functional" },
-      { name: "ciberlearn:pendingRun", kind: "Session storage", purpose: "If you play without an account, it keeps your round's result so it can be added to your progress if you sign up.", duration: "Until you close the tab", type: "Functional" },
+      { name: "ciberlearn-guest", kind: "Local storage", purpose: "If you use the site without an account, it keeps your answers to the first lessons, your best simulator round and the scam and call of the day, so they can be moved to your account if you sign up or log in.", duration: "30 days after your last activity, or until you sign up", type: "Functional" },
+      { name: "ciberlearn-guest-later", kind: "Local storage", purpose: "Stores the date you tapped “Not now” on the invitation to sign up, so it isn’t shown again that day.", duration: "Replaced when you tap it again", type: "Preference" },
+      { name: "unhooked-install-bubble", kind: "Local storage", purpose: "Stores when you closed the install bubble, so it isn’t shown for a week.", duration: "Until you delete it", type: "Preference" },
       { name: "ciberlearn-analytics", kind: "Local storage", purpose: "Remembers whether you accepted or rejected analytics in the cookie notice.", duration: "Until you delete it or change your choice", type: "Necessary" },
       { name: "ciberlearn-sound", kind: "Local storage", purpose: "Remembers whether you muted the sound effects.", duration: "Until you delete it", type: "Preference" },
       { name: "ciberlearn-last-round", kind: "Local storage", purpose: "Remembers which messages you got in your last simulator round, so the next one is different.", duration: "Until you delete it", type: "Functional" },
