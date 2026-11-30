@@ -102,6 +102,7 @@ export async function SiteFooter() {
         <nav aria-label="Legal" className="flex flex-wrap gap-x-5 gap-y-2">
           {[
             ["/revisar", t("¿Es estafa?", "Is it a scam?")],
+            ["/guias", t("Guías", "Guides")],
             ["/llamadas", t("Llamadas simuladas", "Simulated calls")],
             ["/empresa", t("Para empresas", "For business")],
             ["/familia", t("Pro Familiar", "Family plan")],

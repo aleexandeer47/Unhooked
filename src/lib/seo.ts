@@ -3,6 +3,7 @@
 
 import type { Metadata } from "next";
 import { LANGS, type Lang } from "@/lib/i18n";
+import { GUIDES } from "@/lib/guides";
 import { getLang } from "@/lib/i18n-server";
 import { SITE } from "@/lib/site";
 
@@ -17,6 +18,8 @@ export const PUBLIC_PAGES: { path: string; priority: number }[] = [
   { path: "/llamadas", priority: 0.7 },
   { path: "/alertas", priority: 0.7 },
   { path: "/mayores", priority: 0.7 },
+  { path: "/guias", priority: 0.7 },
+  ...GUIDES.map((g) => ({ path: `/guias/${g.slug}`, priority: 0.8 })),
   { path: "/reto", priority: 0.6 },
   { path: "/ranking", priority: 0.6 },
   { path: "/ia", priority: 0.6 },
