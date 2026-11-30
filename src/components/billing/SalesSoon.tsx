@@ -4,7 +4,7 @@ import { CalendarClock, Gift } from "lucide-react";
 import { io } from "next/cache";
 import { use } from "react";
 import { useLang, useT } from "@/components/i18n/LangProvider";
-import { daysUntilSales, LAUNCH_DISCOUNT, launchDiscountActive, salesOpen, salesOpenLabel } from "@/lib/sales";
+import { daysUntilSales, hasLaunchDiscount, LAUNCH_DISCOUNT, launchDiscountActive, salesOpen, salesOpenLabel } from "@/lib/sales";
 
 /** La hora actual, leída por petición (Cache Components no deja leerla al prerenderizar sin io()). */
 function useNow() {
@@ -15,6 +15,11 @@ function useNow() {
 /** ¿Ya se puede comprar? (la fecha está en src/lib/sales.ts; el servidor lo vuelve a comprobar). */
 export function useSalesOpen() {
   return salesOpen(useNow());
+}
+
+/** ¿Esta cuenta paga hoy con el descuento de lanzamiento? Solo para mostrar el precio: el cobro lo calcula el servidor. */
+export function useLaunchDiscount(xp: number) {
+  return hasLaunchDiscount(xp, useNow());
 }
 
 /**

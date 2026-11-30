@@ -164,7 +164,7 @@ async function Pitch({ user, error }: { user: CurrentUser | null; error?: string
                 )}
               </p>
             ) : (
-              <SeatCheckout mode="nueva" />
+              <SeatCheckout xp={user.xp} mode="nueva" />
             )}
           </div>
         </Card>
@@ -296,7 +296,7 @@ async function OwnerView({ user, error, joined }: { user: CurrentUser; error?: s
                 )
               : t("Elige cuántas personas van a entrenar y paga para activar la empresa.", "Choose how many people will train and pay to activate your company.")}
           </p>
-          <SeatCheckout mode="renovar" defaultSeats={org.seats} minSeats={org.memberCount} />
+          <SeatCheckout xp={user.xp} mode="renovar" defaultSeats={org.seats} minSeats={org.memberCount} />
         </Card>
       </div>
     );
@@ -603,14 +603,14 @@ async function OwnerView({ user, error, joined }: { user: CurrentUser; error?: s
           <p className="mb-5 mt-1 text-sm text-fog">
             {t(`Pagas solo los días que faltan hasta el ${fmt(org.paidUntil!)}.`, `You only pay for the days left until ${fmt(org.paidUntil!)}.`)}
           </p>
-          <AddSeats paidUntil={org.paidUntil!.toISOString()} current={org.seats} />
+          <AddSeats xp={user.xp} paidUntil={org.paidUntil!.toISOString()} current={org.seats} />
         </Card>
         <Card>
           <h2 className="font-display text-xl">{t("Renovar", "Renew")}</h2>
           <p className="mb-5 mt-1 text-sm text-fog">
             {t("Suma un año al vencimiento actual. No hay cobros automáticos.", "Adds a year to the current expiry date. No automatic charges.")}
           </p>
-          <SeatCheckout mode="renovar" defaultSeats={org.seats} minSeats={Math.max(org.seats, org.memberCount)} />
+          <SeatCheckout xp={user.xp} mode="renovar" defaultSeats={org.seats} minSeats={Math.max(org.seats, org.memberCount)} />
         </Card>
       </div>
     </div>

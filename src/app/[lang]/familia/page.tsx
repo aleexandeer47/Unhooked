@@ -132,7 +132,7 @@ async function Pitch({ user, error }: { user: CurrentUser | null; error?: string
               {t(`Ya eres parte de ${user.org.name}. Sal de ahí para crear tu plan familiar.`, `You're already part of ${user.org.name}. Leave it to create your family plan.`)}
             </p>
           ) : (
-            <FamilyCheckout mode="nueva" />
+            <FamilyCheckout xp={user.xp} mode="nueva" />
           )}
         </div>
       </Card>
@@ -158,7 +158,7 @@ async function OwnerView({ user, error, joined }: { user: CurrentUser; error?: s
               ? t(`Venció el ${fmt(org.paidUntil)}. Renueva para que tu familia vuelva a tener Pro.`, `It expired on ${fmt(org.paidUntil)}. Renew so your family gets Pro again.`)
               : t("Paga para activar Pro para tu familia.", "Pay to activate Pro for your family.")}
           </p>
-          <FamilyCheckout mode="renovar" />
+          <FamilyCheckout xp={user.xp} mode="renovar" />
         </Card>
       </div>
     );
@@ -255,7 +255,7 @@ async function OwnerView({ user, error, joined }: { user: CurrentUser; error?: s
           <p className="mb-5 mt-1 text-sm text-fog">
             {t("Suma un año al vencimiento actual. No hay cobros automáticos.", "Adds a year to the current expiry date. No automatic charges.")}
           </p>
-          <FamilyCheckout mode="renovar" />
+          <FamilyCheckout xp={user.xp} mode="renovar" />
         </Card>
       </div>
     </div>

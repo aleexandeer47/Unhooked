@@ -55,6 +55,7 @@ export function PlanPicker({ proUntil, discount = false }: { proUntil: string | 
   const active = proUntil && new Date(proUntil) > new Date();
   const t = useT();
   const P = perks(t);
+  const familyPrice = (discount ? withLaunchDiscount(FAMILY.price) : FAMILY.price).toFixed(2);
   const per = (id: PlanId) => (id === "pro-anual" ? t("año", "year") : t("mes", "month"));
 
   return (
@@ -145,8 +146,8 @@ export function PlanPicker({ proUntil, discount = false }: { proUntil: string | 
             {t("¿Para tu familia?", "For your family?")}{" "}
             <strong className="text-brand">
               {t(
-                `Pro Familiar: ${FAMILY.seats} personas por $${FAMILY.price}/año →`,
-                `Family plan: ${FAMILY.seats} people for $${FAMILY.price}/year →`,
+                `Pro Familiar: ${FAMILY.seats} personas por $${familyPrice}/año →`,
+                `Family plan: ${FAMILY.seats} people for $${familyPrice}/year →`,
               )}
             </strong>
           </Link>
@@ -166,7 +167,8 @@ export function PlanPicker({ proUntil, discount = false }: { proUntil: string | 
           <h2 className="font-display text-xl font-semibold">{t("Empresa", "Business")}</h2>
           <p className="mt-1 text-sm text-fog">{t("Para entrenar a todo tu equipo.", "To train your whole team.")}</p>
           <p className="mt-6 flex items-end gap-1">
-            <span className="font-display text-5xl font-semibold">${BUSINESS.seatPrice}</span>
+            {discount && <span className="pb-1.5 pr-1 text-xl text-fog line-through">${BUSINESS.seatPrice}</span>}
+            <span className="font-display text-5xl font-semibold">${discount ? withLaunchDiscount(BUSINESS.seatPrice) : BUSINESS.seatPrice}</span>
             <span className="pb-1.5 text-fog">{t("/persona al año", "/person per year")}</span>
           </p>
           <p className="mt-1 h-5 text-sm text-fog">{t(`Desde ${BUSINESS.minSeats} personas`, `From ${BUSINESS.minSeats} people`)}</p>
