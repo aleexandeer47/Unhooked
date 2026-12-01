@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FAMILY } from "./business";
 import { classConsentText, orgConsentText } from "./legal";
+import { PLANS } from "./plans";
 import { isValidClassName, newClassCode, normalizeClassCode, SCHOOL } from "./school";
 
 describe("modo colegio", () => {
@@ -35,6 +36,6 @@ describe("autorizaciones de familia y clase", () => {
   });
 
   it("el plan familiar sale más barato por persona que Pro anual", () => {
-    expect(FAMILY.price / FAMILY.seats).toBeLessThan(29.99);
+    expect(FAMILY.price / FAMILY.seats).toBeLessThan(PLANS["pro-anual"].price);
   });
 });

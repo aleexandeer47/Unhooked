@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { FAMILY, yearPrice } from "./business";
+import { PLANS } from "./plans";
 import {
   daysUntilSales,
   hasLaunchDiscount,
@@ -39,10 +41,10 @@ describe("apertura de ventas", () => {
   });
 
   it("calcula el precio con descuento en centavos", () => {
-    expect(withLaunchDiscount(29.99)).toBe(15);
-    expect(withLaunchDiscount(3.99)).toBe(2);
-    expect(withLaunchDiscount(49.99)).toBe(25);
-    expect(withLaunchDiscount(240)).toBe(120);
+    expect(withLaunchDiscount(PLANS["pro-mensual"].price)).toBe(1);
+    expect(withLaunchDiscount(PLANS["pro-anual"].price)).toBe(7.5);
+    expect(withLaunchDiscount(FAMILY.price)).toBe(12.5);
+    expect(withLaunchDiscount(yearPrice(5))).toBe(30);
     expect(withLaunchDiscount(1)).toBe(1);
   });
 

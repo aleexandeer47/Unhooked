@@ -12,8 +12,8 @@ export interface Plan {
 }
 
 export const PLANS: Record<PlanId, Plan> = {
-  "pro-mensual": { id: "pro-mensual", name: "Pro mensual", price: 3.99, days: 30, period: "mes" },
-  "pro-anual": { id: "pro-anual", name: "Pro anual", price: 29.99, days: 365, period: "año", note: "Ahorras 37%" },
+  "pro-mensual": { id: "pro-mensual", name: "Pro mensual", price: 1.99, days: 30, period: "mes" },
+  "pro-anual": { id: "pro-anual", name: "Pro anual", price: 14.99, days: 365, period: "año", note: "Ahorras 37%" },
 };
 
 export const isPlanId = (v: unknown): v is PlanId => typeof v === "string" && v in PLANS;

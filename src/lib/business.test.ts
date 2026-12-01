@@ -6,8 +6,8 @@ const inDays = (n: number) => new Date(now.getTime() + n * 864e5);
 
 describe("precios del plan Empresa", () => {
   it("cobra por empleado al año con un mínimo de puestos", () => {
-    expect(yearPrice(5)).toBe(120);
-    expect(yearPrice(37)).toBe(888);
+    expect(yearPrice(5)).toBe(60);
+    expect(yearPrice(37)).toBe(444);
     expect(isValidSeats(BUSINESS.minSeats)).toBe(true);
     expect(isValidSeats(4)).toBe(false);
     expect(isValidSeats(5.5)).toBe(false);
@@ -15,8 +15,8 @@ describe("precios del plan Empresa", () => {
   });
 
   it("agregar puestos cuesta la parte proporcional de lo que falta del año", () => {
-    expect(addSeatsPrice(10, inDays(365), now)).toBe(240);
-    expect(addSeatsPrice(10, inDays(182.5), now)).toBe(120.33); // 10 × 24 × 183/365, redondeado hacia arriba
+    expect(addSeatsPrice(10, inDays(365), now)).toBe(120);
+    expect(addSeatsPrice(10, inDays(182.5), now)).toBe(60.17); // 10 × 12 × 183/365, redondeado hacia arriba
     expect(addSeatsPrice(1, inDays(2), now)).toBe(1); // mínimo US$1
     expect(addSeatsPrice(5, inDays(-1), now)).toBe(0); // vencido: hay que renovar
     expect(addSeatsPrice(5, null, now)).toBe(0);

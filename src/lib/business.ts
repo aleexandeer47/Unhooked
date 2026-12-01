@@ -6,7 +6,7 @@ type L = Record<Lang, string>;
 
 export const BUSINESS = {
   /** US$ por empleado al año */
-  seatPrice: 24,
+  seatPrice: 12,
   minSeats: 5,
   maxSeats: 500,
   days: 365,
@@ -18,7 +18,7 @@ export const BUSINESS = {
 
 /** Pro Familiar: un pago cubre a varias personas; quien paga ve el avance de su familia. */
 export const FAMILY = {
-  price: 49.99,
+  price: 24.99,
   seats: 5,
   days: 365,
 } as const;

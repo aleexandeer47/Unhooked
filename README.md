@@ -27,7 +27,7 @@ Requiere MongoDB (local en `mongodb://127.0.0.1:27017` o Atlas).
 ## Planes y pagos
 
 - **Gratis**: simulador clásico, cuenta, nivel/XP, skills e insignias, últimas 3 rondas.
-- **Pro** (`src/lib/plans.ts`): $3.99 por 30 días o $29.99 por 365 días. Pack avanzado, contrarreloj, entrenamiento dirigido, historial completo y certificado.
+- **Pro** (`src/lib/plans.ts`): $1.99 por 30 días o $14.99 por 365 días. Pack avanzado, contrarreloj, entrenamiento dirigido, historial completo y certificado.
 
 Los pagos usan **enlaces de pago de Wompi El Salvador** (pago único; no hay cobro automático):
 

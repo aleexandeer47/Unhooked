@@ -12,8 +12,8 @@ export const LEGAL = {
   terminos: {
     path: "/terminos",
     title: { es: "Términos y condiciones", en: "Terms and conditions" } as L,
-    version: "2026-11-22.3",
-    updated: { es: "22 de noviembre de 2026", en: "November 22, 2026" } as L,
+    version: "2026-11-30",
+    updated: { es: "30 de noviembre de 2026", en: "November 30, 2026" } as L,
   },
   privacidad: {
     path: "/privacidad",
