@@ -7,6 +7,8 @@ import type { Verdict } from "@/lib/scenarios/types";
 import { scoreScenario } from "@/lib/scoring";
 import { collections } from "./db";
 import type { AnswerDoc, RunMode } from "./models";
+import { simulatorGold } from "@/lib/economy";
+import { addGold } from "./gold";
 import { addXp, xpFromRun } from "./xp";
 
 export interface RunInput {
@@ -18,7 +20,7 @@ export interface RunInput {
  * isPro: para que el resumen ofrezca los modos difíciles (Pro) o el plan (gratis).
  * capped: la ronda se guardó, pero ya no suma XP hoy.
  */
-export type SaveRunResult = { ok: true; score: number; isPro: boolean; xp: number; capped: boolean } | { ok: false; error: string; isPro?: boolean };
+export type SaveRunResult = { ok: true; score: number; isPro: boolean; xp: number; capped: boolean; gold: number } | { ok: false; error: string; isPro?: boolean };
 
 /** Rondas del simulador que suman XP cada 24 horas (las demás se guardan igual, sin XP). */
 const XP_RUNS_PER_DAY = 3;
@@ -70,5 +72,7 @@ export async function saveRunFor(user: { _id: ObjectId; isPro: boolean }, input:
   const since = new Date(Date.now() - 864e5);
   const capped = (await xpEvents.countDocuments({ userId: user._id, source: "simulador", createdAt: { $gt: since } })) >= XP_RUNS_PER_DAY;
   const xp = capped ? 0 : await addXp(user._id, xpFromRun(answers.map((a) => a.points)), "simulador");
-  return { ok: true, score, isPro: user.isPro, xp, capped };
+  // Oro: 70 o más de puntaje, solo en las rondas que suman XP (tope diario)
+  const gold = capped ? 0 : await addGold(user._id, simulatorGold(score), "simulador", input.mode);
+  return { ok: true, score, isPro: user.isPro, xp, capped, gold };
 }

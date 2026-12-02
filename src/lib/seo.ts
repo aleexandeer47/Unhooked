@@ -22,6 +22,8 @@ export const PUBLIC_PAGES: { path: string; priority: number }[] = [
   ...GUIDES.map((g) => ({ path: `/guias/${g.slug}`, priority: 0.8 })),
   { path: "/reto", priority: 0.6 },
   { path: "/ranking", priority: 0.6 },
+  { path: "/tienda", priority: 0.5 },
+  { path: "/tienda", priority: 0.5 },
   { path: "/ia", priority: 0.6 },
   { path: "/planes", priority: 0.6 },
   { path: "/empresa", priority: 0.6 },

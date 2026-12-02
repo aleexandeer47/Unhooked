@@ -65,6 +65,10 @@ const specs = {
     [{ createdAt: -1, userId: 1 }, {}],
     [{ createdAt: 1 }, { expireAfterSeconds: 60 * 86400 }],
   ],
+  gold_events: [
+    [{ userId: 1, source: 1, createdAt: -1 }, {}],
+    [{ createdAt: 1 }, { expireAfterSeconds: 180 * 86400 }],
+  ],
   ai_chats: [
     [{ userId: 1, day: 1 }, {}],
     [{ createdAt: 1 }, { expireAfterSeconds: 30 * 86400 }],

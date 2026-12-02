@@ -1,4 +1,4 @@
-import { Anchor, CalendarDays, Check, Trophy, Zap } from "lucide-react";
+import { Anchor, CalendarDays, Check, Store, Trophy, Zap } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -9,7 +9,11 @@ import { Hearts } from "@/components/path/Hearts";
 import { ScrollToCurrent } from "@/components/path/ScrollToCurrent";
 import { GuestPathCard } from "@/components/guest/Guest";
 import { PageShell } from "@/components/SiteHeader";
-import { view } from "@/lib/lives";
+import { Coin } from "@/components/economy/Gold";
+import { MentorAvatar } from "@/components/path/Mentors";
+import { dayKey } from "@/lib/dayKey";
+import { chestId, chestReward, currentPathStreak } from "@/lib/economy";
+import { livesUnlimited, view } from "@/lib/lives";
 import { isGuestLesson } from "@/lib/guest";
 import { getT } from "@/lib/i18n-server";
 import { isUnlocked, LESSON_ORDER, SECTION_2_START, unitsFor } from "@/lib/path/content";
@@ -38,12 +42,19 @@ async function PathMap() {
   let completed = new Set<string>();
   let lives = view(null, false);
   let xp = 0;
+  let gold = 0;
+  let streak = 0;
+  let opened = new Set<string>();
   if (user) {
     const { users } = await collections();
-    const doc = await users.findOne({ _id: user._id }, { projection: { path: 1, lives: 1, xp: 1 } });
+    const doc = await users.findOne({ _id: user._id }, { projection: { path: 1, lives: 1, xp: 1, gold: 1, chests: 1, pathStreak: 1, perks: 1 } });
     completed = new Set(doc?.path?.completed ?? []);
-    lives = view(doc?.lives, user.isPro);
+    lives = view(doc?.lives, livesUnlimited(user.isPro, doc?.perks));
     xp = doc?.xp ?? 0;
+    gold = doc?.gold ?? 0;
+    opened = new Set(doc?.chests ?? []);
+    const now = new Date();
+    streak = currentPathStreak(doc?.pathStreak, dayKey(now), dayKey(new Date(now.getTime() - 864e5)));
   }
   const current = LESSON_ORDER.find((id) => !completed.has(id) && isUnlocked(id, completed));
   const doneCount = completed.size;
@@ -56,6 +67,16 @@ async function PathMap() {
       const href = state === "locked" ? undefined : `/ruta/${l.id}`;
       lessons.set(l.id, { id: l.id, title: l.title, questions: l.exercises.length, state, href, ...(l.boss ? { boss: true } : {}) });
     }
+
+  // Cofre submarino al final de cada zona: se abre al terminarla (las zonas de prueba pagan doble)
+  const chests = new Map(
+    UNITS.map((unit, u) => {
+      const done = unit.lessons.every((l) => completed.has(l.id));
+      const state = !user || !done ? ("locked" as const) : opened.has(chestId(unit.id)) ? ("open" as const) : ("ready" as const);
+      return [unit.id, { state, reward: chestReward(unit.id, unit.level === "Experto" || u === UNITS.length - 1) }];
+    }),
+  );
+  const readyChests = [...chests.values()].filter((c) => c.state === "ready").length;
 
   // Zona en la que va la persona
   const zoneIndex = Math.max(0, UNITS.findIndex((u) => u.lessons.some((l) => l.id === current)));
@@ -74,7 +95,7 @@ async function PathMap() {
             "Phishing comes from “fishing”. Go down zone by zone: the deeper you go, the harder the hooks. Every mistake costs a life, and lives come back on their own over time.",
           )}
         </p>
-        <DiveMap units={UNITS} lessons={lessons} loggedIn={!!user} lang={lang} section2Start={SECTION_2_START} />
+        <DiveMap units={UNITS} lessons={lessons} loggedIn={!!user} lang={lang} section2Start={SECTION_2_START} chests={chests} />
       </div>
 
       {/* Panel lateral */}
@@ -110,12 +131,36 @@ async function PathMap() {
               <div className="mt-2">
                 <Hearts lives={lives} />
               </div>
-              {!user.isPro && (
-                <Link href="/planes" className="mt-4 block text-sm font-semibold text-brand hover:underline">
-                  {t("Vidas infinitas con Pro", "Unlimited lives with Pro")}
+              {!lives.infinite && (
+                <Link href="/tienda" className="mt-4 block text-sm font-semibold text-brand hover:underline">
+                  {t("Más vidas en la tienda →", "More lives in the shop →")}
                 </Link>
               )}
             </div>
+            {/* Racha y oro */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-3xl border border-desk-line bg-desk-2 p-5">
+                <span
+                  className={`block h-5 w-5 rounded-full ${streak > 0 ? "bg-[radial-gradient(circle_at_40%_35%,#fef9c3,#fde047_50%,#eab308)] shadow-[0_0_12px_rgba(253,224,71,0.8)]" : "border border-desk-line bg-desk-3"}`}
+                  aria-hidden
+                />
+                <p className="mt-2 font-display text-3xl tabular-nums">{streak}</p>
+                <p className="text-xs text-fog">{streak === 1 ? t("día de racha", "day streak") : t("días de racha", "day streak")}</p>
+              </div>
+              <Link href="/tienda" className="rounded-3xl border border-desk-line bg-desk-2 p-5 transition-colors hover:border-brand">
+                <Coin className="h-5 w-5" />
+                <p className="mt-2 font-display text-3xl tabular-nums">{gold.toLocaleString("en-US")}</p>
+                <p className="text-xs text-fog">{t("de oro · tienda", "gold · shop")}</p>
+              </Link>
+            </div>
+            {readyChests > 0 && (
+              <p className="flex items-center gap-2 rounded-2xl bg-[#fde68a] px-4 py-3 text-sm font-semibold text-[#0a0f1c]">
+                <Coin className="h-5 w-5 shrink-0" />
+                {readyChests === 1
+                  ? t("Tienes un cofre listo para abrir en el mapa.", "You have a chest ready to open on the map.")
+                  : t(`Tienes ${readyChests} cofres listos para abrir en el mapa.`, `You have ${readyChests} chests ready to open on the map.`)}
+              </p>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-3xl border border-desk-line bg-desk-2 p-5">
                 <Zap className="h-5 w-5 text-[#f59e0b]" strokeWidth={2} aria-hidden />
@@ -133,6 +178,17 @@ async function PathMap() {
           </>
         ) : (
           <GuestPathCard />
+        )}
+        {user && (
+          <Link href="/tienda" className="flex items-center gap-3 rounded-3xl border border-desk-line bg-desk-2 p-4 transition-colors hover:border-brand">
+            <MentorAvatar id="nuri" className="h-12 w-12" />
+            <span>
+              <span className="flex items-center gap-1.5 font-semibold">
+                <Store className="h-4 w-4 text-brand" aria-hidden /> {t("La tienda de Nuri", "Nuri's shop")}
+              </span>
+              <span className="text-sm text-fog">{t("Cambia tu oro por vidas y días de Pro", "Trade your gold for lives and Pro days")}</span>
+            </span>
+          </Link>
         )}
         <Link
           href="/diaria"

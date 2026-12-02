@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import { translator, type Lang } from "@/lib/i18n";
 import { LEVEL_LABEL, type Unit } from "@/lib/path/content";
+import { ChestNode } from "./Chest";
 import { CREATURES, creatureFor, LEVIATHAN } from "./Creatures";
 
 /*
@@ -107,6 +108,7 @@ export function DiveMap({
   loggedIn,
   lang = "es",
   section2Start,
+  chests,
 }: {
   units: Unit[];
   lessons: Map<string, DiveLesson>;
@@ -114,6 +116,8 @@ export function DiveMap({
   lang?: Lang;
   /** Índice de la primera unidad de la sección 2 */
   section2Start: number;
+  /** Cofre submarino al final de cada zona (por id de unidad) */
+  chests?: Map<string, { state: "locked" | "ready" | "open"; reward: { xp: number; gold: number } }>;
 }) {
   const t = translator(lang);
   const last = units.length - 1;
@@ -131,7 +135,9 @@ export function DiveMap({
     const zs = zoneStyle(u, section2Start, last);
     const list = unit.lessons.map((l) => lessons.get(l.id)!);
     // Área de lecciones (debajo del letrero de la zona, que tiene su propio alto)
-    const height = list.length * ROW + TAIL;
+    const chest = chests?.get(unit.id);
+    // Con cofre, un poco más de espacio al final de la zona
+    const height = list.length * ROW + TAIL + (chest ? 50 : 0);
     const start = starts[u];
     const pts: [number, number][] = list.map((_, i) => [xOf(start + i), i * ROW + ROW / 2]);
     // El sedal entra por arriba al centro y sale por abajo hacia la siguiente zona
@@ -337,6 +343,16 @@ export function DiveMap({
               </div>
             );
           })}
+
+          {/* Cofre submarino de la zona: junto a la última lección, lejos del sedal */}
+          {chest && (
+            <div
+              className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
+              style={{ left: `${pts[pts.length - 1][0] < 50 ? 74 : 26}%`, top: pts[pts.length - 1][1] + 92 }}
+            >
+              <ChestNode unitId={unit.id} state={chest.state} reward={chest.reward} lang={lang} loggedIn={loggedIn} />
+            </div>
+          )}
         </div>
       </li>
     );

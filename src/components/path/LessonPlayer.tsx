@@ -1,8 +1,8 @@
 "use client";
 
-import { ArrowRight, Check, HeartCrack, Mail, MessageSquare, Phone, Smartphone, Sparkles, X } from "lucide-react";
+import { ArrowRight, Check, HeartCrack, Mail, MessageSquare, Phone, Search, Smartphone, Sparkles, Store, X } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { answerGuestExercise } from "@/app/actions/guest";
 import { answerExercise, completeLesson, startLesson, type AnswerResult, type CompleteResult } from "@/app/actions/path";
 import { GuestSave } from "@/components/guest/Guest";
@@ -16,8 +16,12 @@ import type { ExerciseChoice, PublicExercise } from "@/lib/path/content";
 import { fmtWait, type LivesView } from "@/lib/lives";
 import { sfx } from "@/lib/sfx";
 import { useCountUp } from "@/lib/useCountUp";
+import { Coin } from "@/components/economy/Gold";
 import { DepthCinematic } from "./DepthCinematic";
 import { Hearts } from "./Hearts";
+import { MentorTip } from "./Mentors";
+import { StreakBurst } from "./StreakBurst";
+import { SenderParts, UrlParts } from "./UrlParts";
 
 const CHANNEL_ICON = { Correo: Mail, SMS: MessageSquare, Chat: Smartphone, Llamada: Phone } as const;
 const CHANNEL_LABEL = {
@@ -49,6 +53,12 @@ export function LessonPlayer({ lesson, initialLives, zone, guest = false }: Prop
   const [fb, setFb] = useState<AnswerResult | null>(null);
   const [result, setResult] = useState<CompleteResult | null>(null);
   const [busy, setBusy] = useState(false);
+  // Lupa de Dom: separa enlaces y remitentes por partes y marca al dueño real (encendida de entrada)
+  const lupa = useSyncExternalStore(subscribeLupa, () => localStorage.getItem(LUPA_KEY) !== "0", () => true);
+  const toggleLupa = () => {
+    localStorage.setItem(LUPA_KEY, lupa ? "0" : "1");
+    window.dispatchEvent(new Event(LUPA_KEY));
+  };
   const ex = lesson.exercises[i];
   const total = lesson.exercises.length;
   const xpShown = useCountUp(result?.xp ?? 0, 900, 0);
@@ -126,7 +136,16 @@ export function LessonPlayer({ lesson, initialLives, zone, guest = false }: Prop
         if (firstTime) g.lessons[lesson.id] = { answers: Object.fromEntries(all.map(([id, a]) => [id, a.choice])), xp };
       });
       sfx.complete();
-      setResult({ ok: true, xp: firstTime ? xp : 0, correct, total, firstTime, nextLessonId: GUEST_LESSONS[GUEST_LESSONS.indexOf(lesson.id) + 1] ?? null });
+      setResult({
+        ok: true,
+        xp: firstTime ? xp : 0,
+        correct,
+        total,
+        firstTime,
+        nextLessonId: GUEST_LESSONS[GUEST_LESSONS.indexOf(lesson.id) + 1] ?? null,
+        gold: 0,
+        streak: { count: 0, best: 0, extended: false, days: [] },
+      });
       setPhase("done");
       if (zone !== undefined && firstTime) window.setTimeout(() => setCine(true), 900);
       return;
@@ -192,11 +211,22 @@ export function LessonPlayer({ lesson, initialLives, zone, guest = false }: Prop
         </span>
         <span className="eyebrow mt-6">{t("Lección completada", "Lesson complete")}</span>
         <h1 className="mt-2 font-display text-3xl">{lesson.title}</h1>
-        <div className="mx-auto mt-8 grid max-w-sm grid-cols-2 gap-3">
+        <div className={`mx-auto mt-8 grid gap-3 ${guest ? "max-w-sm grid-cols-2" : "max-w-md grid-cols-3"}`}>
           <div className="rounded-2xl border border-desk-line p-4">
             <p className="font-display text-4xl tabular-nums text-brand">+{xpShown}</p>
             <p className="text-sm text-fog">{t("XP ganado", "XP earned")}</p>
           </div>
+          {!guest && (
+            <div
+              className={`rounded-2xl border p-4 ${result.gold ? "gold-gain border-[#f59e0b]/60 bg-[#fef3c7]/10" : "border-desk-line"}`}
+              style={{ "--d": "0.4s" } as React.CSSProperties}
+            >
+              <p className="flex items-center justify-center gap-1.5 font-display text-4xl tabular-nums text-[#d97706]">
+                <Coin className="h-7 w-7" spin={result.gold > 0} />+{result.gold}
+              </p>
+              <p className="text-sm text-fog">{t("de oro", "gold")}</p>
+            </div>
+          )}
           <div className="rounded-2xl border border-desk-line p-4">
             <p className="font-display text-4xl tabular-nums">
               {result.correct}/{result.total}
@@ -204,6 +234,14 @@ export function LessonPlayer({ lesson, initialLives, zone, guest = false }: Prop
             <p className="text-sm text-fog">{t("correctas", "correct")}</p>
           </div>
         </div>
+        {!guest && result.gold === 0 && result.correct < 5 && (
+          <p className="mt-4 text-sm text-fog">{t("Con 5 aciertos o más ganas oro para la tienda.", "Get 5 or more right to earn gold for the shop.")}</p>
+        )}
+        {!guest && result.streak.extended && (
+          <div className="mt-8">
+            <StreakBurst count={result.streak.count} best={result.streak.best} days={result.streak.days} lang={lang} />
+          </div>
+        )}
         {!result.firstTime && (
           <p className="mt-4 text-sm text-fog">
             {guest
@@ -259,7 +297,9 @@ export function LessonPlayer({ lesson, initialLives, zone, guest = false }: Prop
             <>
               <p className="eyebrow">{t("¿Trampa o real?", "Scam or real?")}</p>
               <h1 className="mt-2 font-display text-2xl">{t("Revisa este mensaje", "Check this message")}</h1>
-              <div className="preview-card mt-6 p-5">
+              <MentorTip kind="veredicto" lang={lang} className="mt-5" />
+              <LupaToggle on={lupa} onToggle={toggleLupa} t={t} />
+              <div className="preview-card mt-3 p-5">
                 <div className="flex items-center justify-between gap-2 text-xs font-semibold text-ink-3">
                   <span className="flex items-center gap-2">
                     {(() => {
@@ -274,7 +314,9 @@ export function LessonPlayer({ lesson, initialLives, zone, guest = false }: Prop
                     className="text-ink-2"
                   />
                 </div>
-                <p className="mt-2 break-words font-mono text-[13px] text-ink-2">{ex.from}</p>
+                <div className="mt-3 font-mono text-[13px] text-ink-2">
+                  <SenderParts from={ex.from} lupa={lupa} lang={lang} />
+                </div>
                 <p className="mt-3 leading-relaxed text-ink">{ex.text}</p>
               </div>
               <div className="mt-6 grid grid-cols-2 gap-3">
@@ -300,6 +342,9 @@ export function LessonPlayer({ lesson, initialLives, zone, guest = false }: Prop
               onCheck={() => submit(picks)}
               t={t}
               channelLabel={CHANNEL_LABEL[lang][ex.channel]}
+              lupa={lupa}
+              onLupa={toggleLupa}
+              lang={lang}
             />
           ) : ex.kind === "ordenar" ? (
             <OrderExercise
@@ -310,6 +355,7 @@ export function LessonPlayer({ lesson, initialLives, zone, guest = false }: Prop
               onToggle={(n) => setPicks((p) => (p.includes(n) ? p.filter((x) => x !== n) : [...p, n]))}
               onCheck={() => submit(picks)}
               t={t}
+              lang={lang}
             />
           ) : (
             <>
@@ -320,14 +366,18 @@ export function LessonPlayer({ lesson, initialLives, zone, guest = false }: Prop
                 text={`${ex.prompt} ${ex.context ? `${t("Enlace", "Link")}: ${ex.context}. ` : ""}${t("Opciones", "Options")}: ${ex.options.map((o, n) => `${n + 1}: ${o}`).join(". ")}`}
                 className="mt-3 text-fog"
               />
+              <MentorTip kind={ex.kind} lang={lang} className="mt-5" />
+              {ex.kind === "enlace" && <LupaToggle on={lupa} onToggle={toggleLupa} t={t} />}
               {ex.context && (
-                <p className="mt-4 break-all rounded-xl bg-desk-3 px-4 py-3 font-mono text-sm">{ex.context}</p>
+                <p className="mt-4 rounded-xl bg-desk-3 px-4 py-3 font-mono text-sm">
+                  <UrlParts text={ex.context} lupa={lupa} lang={lang} />
+                </p>
               )}
               <div className="mt-6 grid gap-3">
                 {ex.options.map((opt, n) => (
                   <Choice
                     key={n}
-                    label={opt}
+                    label={ex.kind === "enlace" ? <UrlParts text={opt} lupa={lupa} lang={lang} /> : opt}
                     hint={String(n + 1)}
                     mono={ex.kind === "enlace"}
                     state={stateOf(n, choice, fb)}
@@ -380,6 +430,9 @@ function SignalsExercise({
   onCheck,
   t,
   channelLabel,
+  lupa,
+  onLupa,
+  lang,
 }: {
   ex: Extract<PublicExercise, { kind: "senales" }>;
   picks: number[];
@@ -390,6 +443,9 @@ function SignalsExercise({
   onCheck: () => void;
   t: T;
   channelLabel: string;
+  lupa: boolean;
+  onLupa: () => void;
+  lang: "es" | "en";
 }) {
   const I = CHANNEL_ICON[ex.channel];
   return (
@@ -397,7 +453,9 @@ function SignalsExercise({
       <p className="eyebrow">{t("Toca las señales", "Tap the signs")}</p>
       <h1 className="mt-2 font-display text-2xl leading-snug">{t("Toca todas las partes sospechosas", "Tap every suspicious part")}</h1>
       <p className="mt-1 text-sm text-fog">{t("Si es un mensaje real, no toques nada.", "If it's a real message, don't tap anything.")}</p>
-      <div className="preview-card mt-6 p-5">
+      <MentorTip kind="senales" lang={lang} className="mt-5" />
+      <LupaToggle on={lupa} onToggle={onLupa} t={t} />
+      <div className="preview-card mt-3 p-5">
         <div className="flex items-center justify-between gap-2 text-xs font-semibold text-ink-3">
           <span className="flex items-center gap-2">
             <I className="h-4 w-4" strokeWidth={1.75} aria-hidden />
@@ -405,7 +463,9 @@ function SignalsExercise({
           </span>
           <ListenButton key={ex.id} text={`${channelLabel}. ${ex.from}. ${ex.parts.join(" ")}`} className="text-ink-2" />
         </div>
-        <p className="mt-2 break-words font-mono text-[13px] text-ink-2">{ex.from}</p>
+        <div className="mt-3 font-mono text-[13px] text-ink-2">
+          <SenderParts from={ex.from} lupa={lupa} lang={lang} />
+        </div>
         <div className="mt-3 flex flex-wrap gap-2">
           {ex.parts.map((part, n) => {
             const on = picks.includes(n);
@@ -462,6 +522,7 @@ function OrderExercise({
   onToggle,
   onCheck,
   t,
+  lang,
 }: {
   ex: Extract<PublicExercise, { kind: "ordenar" }>;
   picks: number[];
@@ -470,6 +531,7 @@ function OrderExercise({
   onToggle: (n: number) => void;
   onCheck: () => void;
   t: T;
+  lang: "es" | "en";
 }) {
   const done = picks.length === ex.items.length;
   return (
@@ -478,6 +540,7 @@ function OrderExercise({
       <h1 className="mt-2 font-display text-2xl leading-snug">{ex.prompt}</h1>
       <p className="mt-1 text-sm text-fog">{t("Toca los pasos en orden. Tócalo otra vez para quitarlo.", "Tap the steps in order. Tap again to remove one.")}</p>
       <ListenButton key={ex.id} text={`${ex.prompt} ${ex.items.join(". ")}`} className="mt-3 text-fog" />
+      <MentorTip kind="ordenar" lang={lang} className="mt-4" />
       <ul className="mt-6 grid gap-3">
         {ex.items.map((item, n) => {
           const pos = picks.indexOf(n);
@@ -535,7 +598,7 @@ function Choice({
   mono = false,
   onClick,
 }: {
-  label: string;
+  label: React.ReactNode;
   hint: string;
   state: ChoiceState;
   disabled: boolean;
@@ -556,7 +619,7 @@ function Choice({
       className={`flex min-h-14 items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition-[background-color,border-color,transform] duration-150 active:scale-[0.98] disabled:cursor-default ${tone}`}
     >
       <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-current/20 font-mono text-xs opacity-70">{hint}</span>
-      <span className={`flex-1 ${mono ? "break-all font-mono text-sm" : "font-medium"}`}>{label}</span>
+      <span className={`flex-1 ${mono ? "font-mono text-sm" : "font-medium"}`}>{label}</span>
     </button>
   );
 }
@@ -581,7 +644,10 @@ function NoLives({ lives, t }: { lives: LivesView; t: T }) {
           : t("Vuelve en un rato.", "Come back in a while.")}
       </p>
       <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-        <Link href="/planes" className="btn btn-primary h-12 px-6">
+        <Link href="/tienda" className="btn btn-primary h-12 px-6">
+          <Store className="h-4 w-4" aria-hidden /> {t("Vidas con oro en la tienda", "Lives with gold in the shop")}
+        </Link>
+        <Link href="/planes" className="btn btn-ghost h-12 px-6">
           {t("Vidas infinitas con Pro", "Unlimited lives with Pro")}
         </Link>
         <Link href="/ruta" className="btn btn-ghost h-12 px-6">
@@ -592,5 +658,28 @@ function NoLives({ lives, t }: { lives: LivesView; t: T }) {
         {t("Mientras tanto puedes practicar en el simulador clásico, que no usa vidas.", "Meanwhile you can practice in the classic simulator, which doesn't use lives.")}
       </p>
     </Panel>
+  );
+}
+
+const LUPA_KEY = "unhooked-lupa";
+function subscribeLupa(cb: () => void) {
+  window.addEventListener(LUPA_KEY, cb);
+  return () => window.removeEventListener(LUPA_KEY, cb);
+}
+
+/** Enciende o apaga la lupa de Dom (enlaces y remitentes por partes). */
+function LupaToggle({ on, onToggle, t }: { on: boolean; onToggle: () => void; t: T }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={on}
+      className={`mt-4 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+        on ? "border-[#f59e0b] bg-[#fef3c7] text-[#92400e]" : "border-desk-line text-fog hover:text-chalk"
+      }`}
+    >
+      <Search className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />
+      {on ? t("Lupa encendida: te marco al dueño real", "Magnifier on: I mark the real owner") : t("Encender la lupa de Dom", "Turn on Dom's magnifier")}
+    </button>
   );
 }

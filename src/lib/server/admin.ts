@@ -90,6 +90,8 @@ export interface PaymentRow {
   refund?: { amount: number; removedDays: number; removedSeats?: number; note: string; at: Date; by: string };
   title?: string;
   business?: { action: "renovar" | "agregar"; seats: number };
+  /** Paquetes de oro */
+  gold?: number;
   email?: string;
 }
 
@@ -116,6 +118,7 @@ async function findPayments(match: Filter<OrderDoc>, limit: number) {
           refund: 1,
           title: 1,
           business: 1,
+          gold: 1,
           email: { $arrayElemAt: ["$u.email", 0] },
         },
       },

@@ -5,7 +5,7 @@ import { BossFight } from "@/components/path/BossFight";
 import { LessonPlayer } from "@/components/path/LessonPlayer";
 import { SiteHeader } from "@/components/SiteHeader";
 import { isGuestLesson } from "@/lib/guest";
-import { INFINITE_LIVES, view } from "@/lib/lives";
+import { INFINITE_LIVES, livesUnlimited, view } from "@/lib/lives";
 import { getT } from "@/lib/i18n-server";
 import { isUnlocked, LESSON_BY_ID, LESSON_ORDER, localizeLesson, publicLesson, UNITS } from "@/lib/path/content";
 import { collections } from "@/lib/server/db";
@@ -37,13 +37,13 @@ async function Lesson({ params }: { params: Promise<{ leccion: string }> }) {
     return <LessonPlayer guest lesson={publicLesson(localizeLesson(lesson, lang))} initialLives={INFINITE_LIVES} zone={zone} />;
   }
   const { users } = await collections();
-  const doc = await users.findOne({ _id: user._id }, { projection: { path: 1, lives: 1 } });
+  const doc = await users.findOne({ _id: user._id }, { projection: { path: 1, lives: 1, perks: 1 } });
   if (!isUnlocked(leccion, new Set(doc?.path?.completed ?? [])) && !extraUnlocked(user).has(leccion)) redirect("/ruta");
 
   // Solo se manda la lección sin respuestas
   const { lang } = await getT();
   const pub = publicLesson(localizeLesson(lesson, lang));
-  const lives = view(doc?.lives, user.isPro);
+  const lives = view(doc?.lives, livesUnlimited(user.isPro, doc?.perks));
   if (lesson.boss) return <BossFight lesson={pub} initialLives={lives} />;
   return <LessonPlayer lesson={pub} initialLives={lives} zone={zone} />;
 }

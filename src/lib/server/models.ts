@@ -40,6 +40,14 @@ export interface UserDoc {
   shareId?: string;
   /** Certificado emitido (Pro): código público para verificarlo en /verificar/… */
   certificate?: { code: string; issuedAt: Date; bestScore: number; level: string; messages: number };
+  /** Oro: se gana jugando (ver src/lib/economy.ts) y se gasta en la tienda */
+  gold?: number;
+  /** Ventajas compradas con oro que no son Pro */
+  perks?: { infiniteLivesUntil?: Date };
+  /** Cofres submarinos ya abiertos (ids "cofre-<unidad>") */
+  chests?: string[];
+  /** Racha de inmersión: días seguidos con al menos una lección */
+  pathStreak?: { lastDay: string; count: number; best: number; days: string[] };
 }
 
 /** Reto entre amigos: 5 mensajes fijos que juega quien lo crea y quien reciba el enlace. */
@@ -250,7 +258,18 @@ export interface XpEventDoc {
   _id: ObjectId;
   userId: ObjectId;
   amount: number;
-  source: "simulador" | "ruta" | "ia" | "diaria" | "bandeja" | "llamada";
+  source: "simulador" | "ruta" | "ia" | "diaria" | "bandeja" | "llamada" | "cofre";
+  createdAt: Date;
+}
+
+/** Movimiento de oro (positivo = ganado, negativo = gastado). Sirve para los topes diarios y para revisar. */
+export interface GoldEventDoc {
+  _id: ObjectId;
+  userId: ObjectId;
+  amount: number;
+  source: "leccion" | "repaso" | "simulador" | "cofre" | "compra" | "tienda" | "reembolso";
+  /** Qué se compró o qué lección/cofre lo dio */
+  ref?: string;
   createdAt: Date;
 }
 
@@ -336,7 +355,9 @@ export interface OrderDoc {
   reference: string;
   userId: ObjectId;
   /** "empresa" / "familia" = compra del plan Empresa o Pro Familiar (ver `business`) */
-  planId: PlanId | "empresa" | "familia";
+  planId: PlanId | "empresa" | "familia" | "oro";
+  /** Solo paquetes de oro: cuánto oro se acredita al pagar */
+  gold?: number;
   amount: number;
   days: number;
   /** Nombre del producto para mostrar */

@@ -293,12 +293,12 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/[lang]/ad
             <h2 className="font-display text-xl">Ventas por plan</h2>
             <p className="mt-1 text-sm text-fog">Solo pagos reales cobrados por Wompi.</p>
             <ul className="mt-5 space-y-3">
-              {(["pro-mensual", "pro-anual", "familia", "empresa"] as const).map((id) => {
+              {(["pro-mensual", "pro-anual", "familia", "empresa", "oro"] as const).map((id) => {
                 const p = s.revenue.byPlan.find((x) => x.planId === id);
                 return (
                   <li key={id} className="flex items-baseline justify-between gap-3">
                     <span className="text-sm">
-                      {id === "empresa" ? "Empresa" : id === "familia" ? "Pro Familiar" : PLANS[id].name}
+                      {id === "empresa" ? "Empresa" : id === "familia" ? "Pro Familiar" : id === "oro" ? "Paquetes de oro" : PLANS[id].name}
                       <span className="ml-1 text-fog">· {n(p?.count ?? 0)}</span>
                     </span>
                     <span className="font-semibold tabular-nums">{money(p?.total ?? 0)}</span>
@@ -456,7 +456,9 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/[lang]/ad
                               reference={o.reference}
                               amount={o.amount}
                               removeLabel={
-                                o.business?.action === "agregar"
+                                o.planId === "oro"
+                                  ? `Quitar el oro que compró (${(o.gold ?? 0).toLocaleString("en-US")})`
+                                  : o.business?.action === "agregar"
                                   ? `Quitar los ${o.business.seats} puestos de esta compra`
                                   : o.business
                                     ? `Quitar los ${o.days} días del plan ${o.planId === "familia" ? "familiar" : "Empresa"}`

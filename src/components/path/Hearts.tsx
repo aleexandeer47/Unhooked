@@ -19,7 +19,7 @@ export function Hearts({ lives, compact = false }: { lives: LivesView; compact?:
 
   if (lives.infinite) {
     return (
-      <span className="inline-flex items-center gap-1.5 font-semibold text-bad" title={t("Vidas infinitas con Pro", "Unlimited lives with Pro")}>
+      <span className="inline-flex items-center gap-1.5 font-semibold text-bad" title={t("Vidas infinitas", "Unlimited lives")}>
         <Heart className="h-5 w-5 fill-current" strokeWidth={1.5} aria-hidden />
         <InfinityIcon className="h-4 w-4" strokeWidth={2.25} aria-label={t("infinitas", "unlimited")} />
       </span>

@@ -20,6 +20,10 @@ export interface LivesView {
   fullInMs: number | null;
 }
 
+/** Vidas infinitas: Pro o un día de vidas infinitas comprado con oro en la tienda. */
+export const livesUnlimited = (isPro: boolean, perks?: { infiniteLivesUntil?: Date } | null, now = new Date()) =>
+  isPro || (!!perks?.infiniteLivesUntil && perks.infiniteLivesUntil.getTime() > now.getTime());
+
 /** Vidas infinitas (Pro y las lecciones sin cuenta). */
 export const INFINITE_LIVES: LivesView = { count: MAX_LIVES, max: MAX_LIVES, infinite: true, nextInMs: null, fullInMs: null };
 

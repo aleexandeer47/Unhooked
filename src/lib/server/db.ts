@@ -29,6 +29,7 @@ import type {
   SessionDoc,
   UserDoc,
   XpEventDoc,
+  GoldEventDoc,
 } from "./models";
 
 // En desarrollo Next recarga módulos: guardamos el cliente en globalThis para
@@ -85,6 +86,7 @@ export async function collections() {
     dailyStats: d.collection<DailyStatDoc>("daily_stats"),
     lessonAttempts: d.collection<LessonAttemptDoc>("lesson_attempts"),
     xpEvents: d.collection<XpEventDoc>("xp_events"),
+    goldEvents: d.collection<GoldEventDoc>("gold_events"),
     aiChats: d.collection<AiChatDoc>("ai_chats"),
     aiChecks: d.collection<AiCheckDoc>("ai_checks"),
     pushSubs: d.collection<PushSubDoc>("push_subs"),
@@ -116,6 +118,9 @@ export async function ensureIndexes(d: Db) {
       { unique: true, partialFilterExpression: { providerTxId: { $type: "string" } } },
     ),
     d.collection("sessions").createIndex({ tokenHash: 1 }, { unique: true }),
+    d.collection("gold_events").createIndex({ userId: 1, source: 1, createdAt: -1 }),
+    // TTL: los movimientos de oro se guardan 180 días (el saldo vive en users.gold)
+    d.collection("gold_events").createIndex({ createdAt: 1 }, { expireAfterSeconds: 180 * 864e2 }),
     // TTL: Mongo borra solo las sesiones vencidas
     d.collection("sessions").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     d.collection("runs").createIndex({ userId: 1, createdAt: -1 }),

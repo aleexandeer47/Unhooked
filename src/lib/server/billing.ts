@@ -3,12 +3,14 @@ import { randomBytes } from "node:crypto";
 import { MongoServerError, ObjectId } from "mongodb";
 import { BUSINESS, FAMILY } from "@/lib/business";
 import { requestLang } from "@/lib/i18n-server";
+import { goldPack, type GoldPack } from "@/lib/economy";
 import { PLANS, type PlanId } from "@/lib/plans";
 import { hasLaunchDiscount, LAUNCH_DISCOUNT, launchDiscountActive, salesClosedMessage, salesOpen, withLaunchDiscount } from "@/lib/sales";
 import { SITE } from "@/lib/site";
 import { collections } from "./db";
 import { env } from "./env";
 import type { OrderDoc } from "./models";
+import { addGold } from "./gold";
 import { createPaymentLink, getTransaction, wompiConfigured } from "./payments/wompi";
 
 export const mockPaymentsEnabled = () => env.paymentsMode === "mock" && !env.isProd;
@@ -21,7 +23,9 @@ type OnOrder = (reference: string) => Promise<void>;
 /** Crea una orden pendiente y su enlace de pago; devuelve la URL a la que hay que mandar a la persona. */
 async function openOrder(
   // title/description en español (así quedan en el registro); `en`: lo que ve en Wompi quien compra en inglés
-  input: Pick<OrderDoc, "userId" | "planId" | "amount" | "days" | "title" | "business"> & {
+  input: Pick<OrderDoc, "userId" | "planId" | "amount" | "days" | "title" | "business" | "gold"> & {
+    /** Sin descuento de lanzamiento (paquetes de oro) */
+    noDiscount?: boolean;
     description: string;
     en: { title: string; description: string };
   },
@@ -41,7 +45,7 @@ async function openOrder(
   let amount = input.amount;
   let title = input.title;
   let enTitle = input.en.title;
-  if (launchDiscountActive()) {
+  if (!input.noDiscount && launchDiscountActive()) {
     const u = await users.findOne({ _id: input.userId }, { projection: { xp: 1 } });
     if (hasLaunchDiscount(u?.xp)) {
       amount = withLaunchDiscount(input.amount);
@@ -58,6 +62,7 @@ async function openOrder(
     days: input.days,
     title,
     ...(input.business ? { business: input.business } : {}),
+    ...(input.gold ? { gold: input.gold } : {}),
     status: "pending",
     provider: useMock ? "mock" : "wompi",
     createdAt: new Date(),
@@ -91,6 +96,26 @@ export function startCheckout(userId: ObjectId, planId: PlanId, onOrder?: OnOrde
       title: plan.name,
       description: `Acceso Pro por ${plan.days} días`,
       en: { title: planId === "pro-anual" ? "Pro yearly" : "Pro monthly", description: `Pro access for ${plan.days} days` },
+    },
+    onOrder,
+  );
+}
+
+/** Compra de un paquete de oro para la tienda (sin descuento de lanzamiento). */
+export function startGoldCheckout(userId: ObjectId, packId: GoldPack["id"], onOrder?: OnOrder): Promise<string> {
+  const pack = goldPack(packId)!;
+  const n = pack.gold.toLocaleString("en-US");
+  return openOrder(
+    {
+      userId,
+      planId: "oro",
+      amount: pack.price,
+      days: 0,
+      gold: pack.gold,
+      noDiscount: true,
+      title: `${n} de oro`,
+      description: `${n} de oro para la tienda`,
+      en: { title: `${n} gold`, description: `${n} gold for the shop` },
     },
     onOrder,
   );
@@ -178,6 +203,11 @@ export async function fulfillOrder(input: {
     throw e;
   }
   if (!claimed) return "already-paid";
+
+  if (order.planId === "oro") {
+    await addGold(order.userId, order.gold ?? 0, "compra", order.reference);
+    return "activated";
+  }
 
   if (order.business) {
     const { orgs } = await collections();
@@ -267,6 +297,9 @@ export async function refundOrder(input: {
     } else {
       await orgs.updateOne({ _id: b.orgId }, [{ $set: { seats: { $max: [1, { $subtract: ["$seats", b.seats] }] } } }]);
     }
+  } else if (input.removeDays && order.planId === "oro") {
+    // Paquete de oro: se quita el oro que compró (sin dejar el saldo en negativo)
+    await users.updateOne({ _id: order.userId }, [{ $set: { gold: { $max: [0, { $subtract: [{ $ifNull: ["$gold", 0] }, order.gold ?? 0] }] } } }]);
   } else if (removedDays) {
     // Atómico: proUntil - días; si ya no queda tiempo, vuelve al plan gratis.
     const until = { $subtract: ["$proUntil", removedDays * 864e5] };

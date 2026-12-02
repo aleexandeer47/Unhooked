@@ -11,6 +11,7 @@ import { categoryLabels } from "@/lib/scenarios/categories";
 import type { Scenario } from "@/lib/scenarios/types";
 import { summarize, type ScenarioResult } from "@/lib/scoring";
 import { SITE } from "@/lib/site";
+import { Coin } from "@/components/economy/Gold";
 import { useCountUp } from "@/lib/useCountUp";
 
 function rating(score: number, t: T) {
@@ -72,7 +73,7 @@ export function Summary({
   const L = categoryLabels(lang);
   const r = rating(score, t);
   const [copied, setCopied] = useState(false);
-  const [save, setSave] = useState<{ state: SaveState; msg?: string; xp?: number; capped?: boolean }>({ state: "saving" });
+  const [save, setSave] = useState<{ state: SaveState; msg?: string; xp?: number; capped?: boolean; gold?: number }>({ state: "saving" });
   const sent = useRef(false);
   // null mientras se guarda la ronda (el servidor responde si la cuenta es Pro)
   const [pro, setPro] = useState<boolean | null>(null);
@@ -83,7 +84,7 @@ export function Summary({
     saveRun(run)
       .then((res) => {
         if (res.ok) {
-          setSave({ state: "saved", xp: res.xp, capped: res.capped });
+          setSave({ state: "saved", xp: res.xp, capped: res.capped, gold: res.gold });
           setPro(res.isPro);
         } else if ("guest" in res) {
           // Sin cuenta: queda en este navegador (la mejor ronda) y pasa a la cuenta al registrarse.
@@ -124,6 +125,11 @@ export function Summary({
             <p className="text-sm">
               <strong className="text-ok">{t("Guardado en tu expediente.", "Saved to your record.")}</strong>{" "}
               {save.xp ? <strong>+{save.xp} XP. </strong> : null}
+              {save.gold ? (
+                <strong className="gold-gain mr-1 inline-flex items-center gap-1 text-[#d97706]">
+                  <Coin className="h-4 w-4" spin />+{save.gold} {t("de oro.", "gold.")}
+                </strong>
+              ) : null}
               {save.capped
                 ? t("Ya sumaste el XP del simulador de hoy (3 rondas por día).", "You've already earned today's simulator XP (3 rounds a day).")
                 : t("Tus skills y tu nivel ya están actualizados.", "Your skills and level are updated.")}

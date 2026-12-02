@@ -3,7 +3,10 @@
 import { ObjectId } from "mongodb";
 import { requestLang } from "@/lib/i18n-server";
 import { BOSS, bossTally, gradeExercise, isUnlocked, LESSON_BY_ID, LESSON_ORDER, localizeExercise, XP, type ExerciseChoice } from "@/lib/path/content";
-import { loseOne, regen, view, type LivesView } from "@/lib/lives";
+import { bumpStreak, GOLD, lessonGold } from "@/lib/economy";
+import { dayKey } from "@/lib/dayKey";
+import { livesUnlimited, loseOne, regen, view, type LivesView } from "@/lib/lives";
+import { addGold, goldEventsToday } from "@/lib/server/gold";
 import { collections } from "@/lib/server/db";
 import { extraUnlocked, getCurrentUser } from "@/lib/server/session";
 import { addXp } from "@/lib/server/xp";
@@ -19,12 +22,12 @@ export async function startLesson(lessonId: string): Promise<{ ok: true; lives: 
   const user = await getCurrentUser();
   if (!user) return { ok: false, error: "login" };
   const { users, lessonAttempts } = await collections();
-  const doc = await users.findOne({ _id: user._id }, { projection: { lives: 1, path: 1 } });
+  const doc = await users.findOne({ _id: user._id }, { projection: { lives: 1, path: 1, perks: 1 } });
   const completed = new Set(doc?.path?.completed ?? []);
   const open = isUnlocked(lessonId, completed) || extraUnlocked(user).has(lessonId);
   if (!LESSON_BY_ID.has(lessonId) || !open) return { ok: false, error: "bloqueada" };
 
-  const lives = view(doc?.lives, user.isPro);
+  const lives = view(doc?.lives, livesUnlimited(user.isPro, doc?.perks));
   if (!lives.infinite && lives.count <= 0) return { ok: false, error: "sin-vidas", lives };
 
   await lessonAttempts.updateOne(
@@ -74,7 +77,8 @@ export async function answerExercise(lessonId: string, exerciseId: string, choic
   const { users, lessonAttempts } = await collections();
   const attempt = await lessonAttempts.findOne({ userId: user._id, lessonId });
   if (!attempt) return { ok: false, error: "invalido" };
-  const doc = await users.findOne({ _id: user._id }, { projection: { lives: 1 } });
+  const doc = await users.findOne({ _id: user._id }, { projection: { lives: 1, perks: 1 } });
+  const unlimited = livesUnlimited(user.isPro, doc?.perks);
 
   // Listas: solo enteros (índices), sin repetir y del tamaño razonable
   if (Array.isArray(choice) && (choice.length > 12 || choice.some((n) => !Number.isInteger(n) || n < 0 || n > 20))) return { ok: false, error: "invalido" };
@@ -94,7 +98,7 @@ export async function answerExercise(lessonId: string, exerciseId: string, choic
   const already = exerciseId in attempt.answers;
 
   if (!already) {
-    if (!user.isPro) {
+    if (!unlimited) {
       const now = new Date();
       const current = regen(doc?.lives, now);
       if (current.count <= 0) return { ok: false, error: "sin-vidas", lives: view(current, false, now) };
@@ -106,7 +110,7 @@ export async function answerExercise(lessonId: string, exerciseId: string, choic
 
   const fresh = await users.findOne({ _id: user._id }, { projection: { lives: 1 } });
   const explain = localizeExercise(ex, await requestLang()).explain;
-  return { ok: true, correct, answer: ex.answer, explain, lives: view(fresh?.lives, user.isPro), ...(timedOut ? { timedOut } : {}) };
+  return { ok: true, correct, answer: ex.answer, explain, lives: view(fresh?.lives, unlimited), ...(timedOut ? { timedOut } : {}) };
 }
 
 export interface CompleteResult {
@@ -116,6 +120,10 @@ export interface CompleteResult {
   total: number;
   firstTime: boolean;
   nextLessonId: string | null;
+  /** Oro ganado (más de 4 aciertos) */
+  gold: number;
+  /** Racha de inmersión después de esta lección; `extended`: hoy es el primer avance (se celebra) */
+  streak: { count: number; best: number; extended: boolean; days: string[] };
 }
 
 export async function completeLesson(lessonId: string): Promise<CompleteResult | Fail> {
@@ -145,7 +153,27 @@ export async function completeLesson(lessonId: string): Promise<CompleteResult |
   const bonus = lesson.boss ? XP.bossBonus : XP.lessonBonus;
   const xp = await addXp(user._id, firstTime ? correct * XP.correct + bonus : correct * XP.repeatCorrect, "ruta");
 
+  // Oro: más de 4 aciertos. Los repasos pagan menos y tienen tope diario.
+  let gold = lessonGold(correct, firstTime);
+  if (gold && !firstTime && (await goldEventsToday(user._id, "repaso")) >= GOLD.repeatsPerDay) gold = 0;
+  gold = await addGold(user._id, gold, firstTime ? "leccion" : "repaso", lessonId);
+
+  // Racha de inmersión (días según El Salvador)
+  const now = new Date();
+  const prev = await users.findOne({ _id: user._id }, { projection: { pathStreak: 1 } });
+  const { streak, extended } = bumpStreak(prev?.pathStreak, dayKey(now), dayKey(new Date(now.getTime() - 864e5)));
+  if (extended) await users.updateOne({ _id: user._id }, { $set: { pathStreak: streak } });
+
   const i = LESSON_ORDER.indexOf(lessonId);
   const total = lesson.boss ? Object.keys(attempt.answers).length : lesson.exercises.length;
-  return { ok: true, xp, correct, total, firstTime, nextLessonId: LESSON_ORDER[i + 1] ?? null };
+  return {
+    ok: true,
+    xp,
+    correct,
+    total,
+    firstTime,
+    nextLessonId: LESSON_ORDER[i + 1] ?? null,
+    gold,
+    streak: { count: streak.count, best: streak.best, extended, days: streak.days },
+  };
 }
