@@ -36,6 +36,8 @@ export async function generateMetadata(): Promise<Metadata> {
     applicationName: SITE.name,
     appleWebApp: { capable: true, title: SITE.name, statusBarStyle: "black-translucent" },
     openGraph: { siteName: SITE.name, locale: lang === "en" ? "en_US" : "es_419" },
+    // Tarjeta grande al compartir en X (la imagen sale de opengraph-image.tsx)
+    twitter: { card: "summary_large_image" },
   };
 }
 
