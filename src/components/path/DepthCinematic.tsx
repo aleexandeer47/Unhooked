@@ -10,7 +10,7 @@ import { fmtDepth, ZONES } from "./DiveMap";
 
 /*
  * Cinemática de la inmersión: al terminar una zona, la cámara se aleja y muestra el corte del océano
- * completo (con edificios reales como escala), el pez baja a la zona nueva, la cámara se acerca y el pez
+ * completo (con su relieve y sus capas de luz reales), el pez baja nadando a la zona nueva, la cámara se acerca y el pez
  * se transforma. Al llegar a la Fosa de las Marianas todo se vuelve oscuro y algo te mira.
  *
  * Modos:
@@ -21,38 +21,85 @@ import { fmtDepth, ZONES } from "./DiveMap";
 
 type Mode = "zona" | "final" | "recorrido";
 
+// ---------- Utilidades de animación ----------
+const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
+const seg = (t: number, a: number, b: number) => ease(clamp((t - a) / (b - a)));
+const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
+
 // ---------- Mundo: corte del océano (coordenadas del SVG) ----------
 const W = 1000;
 const H = 620;
 const SURFACE = 70;
 const MAX = ZONES[ZONES.length - 1].depth;
-/** Profundidad a altura: raíz cuadrada, para que las zonas de arriba no queden aplastadas. */
+/** Profundidad a altura: raíz cuadrada (escala comprimida), para que los primeros metros no queden aplastados. */
 const yOf = (m: number) => SURFACE + 520 * Math.sqrt(Math.max(0, m) / MAX);
-const xOf = (i: number) => 30 + (i * 910) / (ZONES.length - 1);
-const PTS = ZONES.map((z, i) => [xOf(i), yOf(z.depth)] as const);
 
-/** x donde el fondo tiene esa profundidad (para parar los edificios sobre la pendiente). */
-function xAtDepth(m: number) {
-  for (let i = 1; i < ZONES.length; i++) {
-    const a = ZONES[i - 1].depth;
-    const b = ZONES[i].depth;
-    if (m >= a && m <= b) return PTS[i - 1][0] + ((m - a) / (b - a)) * (PTS[i][0] - PTS[i - 1][0]);
-  }
-  return PTS[PTS.length - 1][0];
+/*
+ * Perfil real de un fondo oceánico, de la costa a la Fosa de las Marianas: plataforma continental casi plana
+ * (hasta ~200 m), talud continental empinado (hasta ~4,000 m), llanura abisal larga y plana, y la fosa: una "V"
+ * angosta de paredes muy empinadas con un fondo plano de sedimento (el Abismo Challenger). Al otro lado la placa
+ * del Pacífico sube más suave hasta la llanura abisal (~5,800 m). Cada zona del juego es un punto de este perfil.
+ */
+const ZONE_X = [30, 92, 148, 206, 262, 300, 345, 420, 560, 690, 728, 776, 812];
+// La zona 0 queda unos metros bajo el agua: sus lecciones van en el fondo, no en la playa
+const PTS = ZONES.map((z, i) => [ZONE_X[i], yOf(Math.max(z.depth, 8))] as const);
+/** El perfil completo: tierra firme, las zonas del juego y el otro lado de la fosa. */
+const PROFILE: (readonly [number, number])[] = [
+  [-2000, SURFACE - 34],
+  [-260, SURFACE - 38],
+  [-110, SURFACE - 22],
+  [-40, SURFACE - 4],
+  [-8, SURFACE + 3],
+  ...PTS,
+  [846, yOf(10935)],
+  [872, yOf(9300)],
+  [905, yOf(7400)],
+  [950, yOf(6300)],
+  [1010, yOf(5800)],
+  [1090, yOf(5650)],
+  [1150, yOf(5300)],
+  [1210, yOf(5700)],
+  [3000, yOf(5750)],
+];
+const ZONE0 = 5; // índice de la zona 0 dentro de PROFILE
+
+/** Controles de la curva suave (Catmull-Rom) entre los puntos k y k+1 del perfil. */
+function controls(k: number) {
+  const p0 = PROFILE[Math.max(0, k - 1)];
+  const p1 = PROFILE[k];
+  const p2 = PROFILE[k + 1];
+  const p3 = PROFILE[Math.min(PROFILE.length - 1, k + 2)];
+  // Las tangentes no pueden pasarse de los puntos vecinos en x (evita lazos en las paredes de la fosa)
+  const c1: [number, number] = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+  const c2: [number, number] = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+  return { p1, c1, c2, p2 };
 }
 
-/** Punto del fondo entre la zona `i` y la siguiente, a la fracción `f` (misma curva que el borde del fondo). */
-function seabedAt(i: number, f: number): [number, number] {
-  const [x0, y0] = PTS[i];
-  const [x1, y1] = i + 1 < PTS.length ? PTS[i + 1] : [975, yOf(9000)];
-  if (i + 1 >= PTS.length) return [x0 + (x1 - x0) * f * 0.6, y0 + (y1 - y0) * f * 0.6];
-  // Curva cúbica con controles (mx, y0) y (mx, y1)
-  const mx = (x0 + x1) / 2;
+function bezier(k: number, f: number): [number, number] {
+  const { p1, c1, c2, p2 } = controls(k);
   const u = 1 - f;
-  const x = u ** 3 * x0 + 3 * u * u * f * mx + 3 * u * f * f * mx + f ** 3 * x1;
-  const y = u ** 3 * y0 + 3 * u * u * f * y0 + 3 * u * f * f * y1 + f ** 3 * y1;
-  return [x, y];
+  return [
+    u ** 3 * p1[0] + 3 * u * u * f * c1[0] + 3 * u * f * f * c2[0] + f ** 3 * p2[0],
+    u ** 3 * p1[1] + 3 * u * u * f * c1[1] + 3 * u * f * f * c2[1] + f ** 3 * p2[1],
+  ];
 }
+
+/** Punto del fondo entre la zona `i` y la siguiente, a la fracción `f` (la misma curva que se dibuja). */
+const seabedAt = (i: number, f: number) => bezier(ZONE0 + i, f);
+
+/** Inclinación del fondo en ese punto (grados), para que el pez nade siguiendo la pendiente. */
+function slopeAt(i: number, f: number) {
+  const [x0, y0] = seabedAt(i, Math.max(0, f - 0.02));
+  const [x1, y1] = seabedAt(i, Math.min(1, f + 0.02));
+  return (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI;
+}
+
+/** Rugosidad de la roca: suma de ondas fija (igual en servidor y navegador), más marcada en lo profundo. */
+const rough = (x: number, y: number) => {
+  const amp = 0.5 + 2.6 * clamp((y - SURFACE) / (H - SURFACE));
+  return amp * (Math.sin(x * 0.9) * 0.55 + Math.sin(x * 2.7 + 1.3) * 0.3 + Math.sin(x * 6.1 + 0.4) * 0.15);
+};
 
 /** Estado de cada lección por zona, para dibujarlas sobre el fondo. */
 export type LessonDot = "done" | "current" | "locked";
@@ -61,57 +108,61 @@ export interface DiveProgress {
   zones: { state: LessonDot; boss?: boolean }[][];
 }
 
-function seabedPath() {
-  // Empieza en tierra firme mucho más a la izquierda (en pantallas anchas se ve más allá del corte)
-  let d = `M -2000 ${SURFACE - 6} L 0 ${SURFACE - 6} L ${PTS[0][0]} ${PTS[0][1]}`;
-  for (let i = 1; i < PTS.length; i++) {
-    const [x0, y0] = PTS[i - 1];
-    const [x1, y1] = PTS[i];
-    const mx = (x0 + x1) / 2;
-    d += ` C ${mx} ${y0} ${mx} ${y1} ${x1} ${y1}`;
-  }
-  // Al otro lado de la fosa el fondo vuelve a subir y sigue
-  return d + ` L 975 ${yOf(9000)} L ${W} ${yOf(6000)} C 1060 ${yOf(4500)} 1120 ${yOf(4200)} 1200 ${yOf(4300)} L 3000 ${yOf(4300)}`;
-}
-const SEABED = seabedPath();
+const r1 = (n: number) => Math.round(n * 10) / 10;
 
-// Siluetas en una caja de 100 de alto (ancho propio). Dibujos simples propios, solo para dar escala.
-const LANDMARKS = [
-  {
-    id: "libertad",
-    name: { es: "Estatua de la Libertad · 93 m", en: "Statue of Liberty · 93 m" },
-    meters: 93,
-    w: 40,
-    d: "M14 100 V62 H26 V100 Z M17 62 L16 38 L18 24 L20 14 L22 24 L24 38 L23 62 Z M22 16 L27 2 L29 3 L24 18 Z M26 0 L30 0 L29 3 L27 3 Z M17 14 L20 8 L23 14 Z",
-  },
-  {
-    id: "eiffel",
-    name: { es: "Torre Eiffel · 330 m", en: "Eiffel Tower · 330 m" },
-    meters: 330,
-    w: 60,
-    d: "M29 0 H31 L32 16 L36 40 L43 70 L58 100 H45 Q40 82 30 80 Q20 82 15 100 H2 L17 70 L24 40 L28 16 Z M20 68 H40 M25 40 H35",
-  },
-  {
-    id: "burj",
-    name: { es: "Burj Khalifa · 828 m", en: "Burj Khalifa · 828 m" },
-    meters: 828,
-    w: 30,
-    d: "M15 0 L16 18 L18 36 L20 54 L23 72 L26 100 H4 L7 72 L10 54 L12 36 L14 18 Z",
-  },
+/** La ruta: la curva suave del fondo, de la zona 0 al fondo de la fosa (sobre ella van las lecciones). */
+function routePath() {
+  let d = `M ${PROFILE[ZONE0][0]} ${PROFILE[ZONE0][1]}`;
+  for (let k = ZONE0; k <= ZONE0 + ZONES.length - 1; k++) {
+    const { c1, c2, p2 } = controls(k);
+    d += ` C ${r1(c1[0])} ${r1(c1[1])} ${r1(c2[0])} ${r1(c2[1])} ${r1(p2[0])} ${r1(p2[1])}`;
+  }
+  return d;
+}
+const ROUTE = routePath();
+
+/** La roca: la misma curva con rugosidad, cerrada hacia abajo. */
+function rockPath() {
+  const pts: string[] = [];
+  for (let k = 0; k < PROFILE.length - 1; k++) {
+    const n = Math.max(4, Math.min(60, Math.round(Math.hypot(PROFILE[k + 1][0] - PROFILE[k][0], PROFILE[k + 1][1] - PROFILE[k][1]) / 4)));
+    for (let s = 0; s < n; s++) {
+      const [x, y] = bezier(k, s / n);
+      pts.push(`${r1(x)} ${r1(y + 1.2 + rough(x, y))}`);
+    }
+  }
+  const [lx, ly] = PROFILE[PROFILE.length - 1];
+  return `M ${pts.join(" L ")} L ${lx} ${ly} V ${H + 2000} H ${PROFILE[0][0]} Z`;
+}
+const ROCK = rockPath();
+
+/** Capas reales del océano según la luz que llega (oceanografía). */
+const LAYERS = [
+  { from: 0, to: 200, name: { es: "Zona de luz solar", en: "Sunlight zone" } },
+  { from: 200, to: 1000, name: { es: "Zona crepuscular", en: "Twilight zone" } },
+  { from: 1000, to: 4000, name: { es: "Zona de medianoche", en: "Midnight zone" } },
+  { from: 4000, to: 6000, name: { es: "Zona abisal", en: "Abyssal zone" } },
+  { from: 6000, to: 11000, name: { es: "Zona hadal (fosas)", en: "Hadal zone (trenches)" } },
 ] as const;
 
-const EVEREST = "M0 100 L30 70 L48 76 L80 30 L96 6 L104 0 L116 18 L140 40 L160 34 L200 100";
+// Partículas fijas (mismo resultado en servidor y navegador): nieve marina y destellos de bioluminiscencia
+const rand = (n: number) => {
+  const s = Math.sin(n * 127.1) * 43758.5453;
+  return s - Math.floor(s);
+};
+const SNOW = Array.from({ length: 110 }, (_, n) => ({ x: rand(n) * 1200 - 100, y: rand(n + 0.5), r: 0.35 + rand(n + 0.7) * 0.6, v: 0.006 + rand(n + 0.9) * 0.012, sway: rand(n + 0.3) * 6 }));
+const GLOW = Array.from({ length: 34 }, (_, n) => ({
+  x: 300 + rand(n + 11) * 720,
+  y: yOf(900 + rand(n + 13) * 9500),
+  c: rand(n + 17) > 0.6 ? "#a5f3fc" : rand(n + 19) > 0.5 ? "#86efac" : "#93c5fd",
+  p: rand(n + 23) * 6,
+}));
 
 const subscribeResize = (cb: () => void) => {
   window.addEventListener("resize", cb);
   return () => window.removeEventListener("resize", cb);
 };
 
-// ---------- Utilidades de animación ----------
-const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
-const seg = (t: number, a: number, b: number) => ease(clamp((t - a) / (b - a)));
-const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
 
 interface Timeline {
   zoomOut: [number, number];
@@ -207,9 +258,13 @@ function Cinematic({ mode, from, to, onClose, progress }: { mode: Mode; from: nu
   const [fx, fy] = mode === "recorrido" && current ? current.p : P(from);
   const [tx, ty] = mode === "recorrido" && current ? current.p : P(to);
   const travel = seg(time, ...tl.travel);
-  // El pez baja por el fondo de una zona a la otra
-  const fishX = lerp(fx, tx, travel);
-  const fishY = lerp(fy, ty, travel) - 14;
+  // El pez baja nadando sobre el relieve (de una zona a la siguiente), con un vaivén suave
+  const follows = mode === "zona" && to === from + 1;
+  const [bx, by] = follows ? seabedAt(from, travel) : [lerp(fx, tx, travel), lerp(fy, ty, travel)];
+  const swimming = follows && travel > 0 && travel < 1;
+  const fishX = bx;
+  const fishY = by - 14 + Math.sin(time * 2.6) * 1.4;
+  const fishTilt = swimming ? clamp(slopeAt(from, travel), -40, 40) : Math.sin(time * 1.3) * 4;
   const out = seg(time, ...tl.zoomOut);
   const inn = seg(time, ...tl.zoomIn);
   const ZIN = 4.2;
@@ -281,56 +336,108 @@ function Cinematic({ mode, from, to, onClose, progress }: { mode: Mode; from: nu
       {/* Mundo. Horizontal: siempre se ve el corte completo ("meet"). Vertical: llena el alto y se desliza ("slice") */}
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio={portrait ? "xMidYMid slice" : "xMidYMid meet"} className="absolute inset-0 h-full w-full" aria-hidden>
         <defs>
-          <linearGradient id="cine-sea" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#1d6fa3" />
-            <stop offset="0.25" stopColor="#0b3a63" />
-            <stop offset="0.55" stopColor="#06172e" />
-            <stop offset="0.8" stopColor="#03040f" />
-            <stop offset="1" stopColor="#000" />
+          {/* El agua según la luz real que llega: azul en los primeros 200 m, casi negra desde los 1,000 m */}
+          <linearGradient id="cine-sea" gradientUnits="userSpaceOnUse" x1="0" y1={SURFACE} x2="0" y2={H}>
+            <stop offset="0" stopColor="#2b86c5" />
+            <stop offset={(yOf(200) - SURFACE) / (H - SURFACE)} stopColor="#0c4a7d" />
+            <stop offset={(yOf(1000) - SURFACE) / (H - SURFACE)} stopColor="#05213f" />
+            <stop offset={(yOf(4000) - SURFACE) / (H - SURFACE)} stopColor="#020b19" />
+            <stop offset="1" stopColor="#000003" />
           </linearGradient>
           <linearGradient id="cine-sky" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#0b1430" />
-            <stop offset="1" stopColor="#3a5f8f" />
+            <stop offset="0" stopColor="#0f2a55" />
+            <stop offset="0.7" stopColor="#4f86bd" />
+            <stop offset="1" stopColor="#a9cbe6" />
           </linearGradient>
+          <linearGradient id="cine-rock" gradientUnits="userSpaceOnUse" x1="0" y1={SURFACE - 40} x2="0" y2={H + 40}>
+            <stop offset="0" stopColor="#6b5b45" />
+            <stop offset="0.12" stopColor="#3f362b" />
+            <stop offset="0.45" stopColor="#1c1915" />
+            <stop offset="1" stopColor="#070707" />
+          </linearGradient>
+          <linearGradient id="cine-ray" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#e0f2fe" stopOpacity="0.32" />
+            <stop offset="1" stopColor="#e0f2fe" stopOpacity="0" />
+          </linearGradient>
+          <radialGradient id="cine-sun">
+            <stop offset="0" stopColor="#fff7d6" />
+            <stop offset="0.35" stopColor="#fde68a" stopOpacity="0.6" />
+            <stop offset="1" stopColor="#fde68a" stopOpacity="0" />
+          </radialGradient>
         </defs>
         <g transform={camera}>
           <rect x={-2000} y={-2000} width={5000} height={2000 + SURFACE} fill="url(#cine-sky)" />
-          {/* El agua se oscurece con la profundidad (el degradado cubre justo la altura del corte) */}
+          <circle cx={-60} cy={SURFACE - 52} r={40} fill="url(#cine-sun)" />
           <rect x={-2000} y={SURFACE} width={5000} height={H - SURFACE} fill="url(#cine-sea)" />
-          <rect x={-2000} y={H} width={5000} height={2000} fill="#000" />
-          {/* Superficie */}
-          <path d={`M -2000 ${SURFACE} H 3000`} stroke="#93c5fd" strokeWidth="1.2" opacity="0.7" />
-          {/* Edificios para dar escala: llegan justo a la superficie */}
-          {LANDMARKS.map((l, n) => {
-            const base = yOf(l.meters);
-            const h = base - SURFACE;
-            const k = h / 100;
-            const x = xAtDepth(l.meters);
+          <rect x={-2000} y={H} width={5000} height={2000} fill="#000003" />
+          {/* Rayos de sol: solo llegan a los primeros ~200 m */}
+          <g style={{ mixBlendMode: "screen" }}>
+            {[0, 1, 2, 3, 4, 5, 6].map((n) => {
+              const x = 40 + n * 150 + Math.sin(time * 0.4 + n) * 18;
+              const w = 26 + (n % 3) * 14;
+              return (
+                <path
+                  key={n}
+                  d={`M ${r1(x)} ${SURFACE} L ${r1(x + w)} ${SURFACE} L ${r1(x + w * 1.8 + 40)} ${r1(yOf(260))} L ${r1(x + 30)} ${r1(yOf(260))} Z`}
+                  fill="url(#cine-ray)"
+                  opacity={0.55 + 0.45 * Math.sin(time * 0.9 + n * 1.7)}
+                />
+              );
+            })}
+          </g>
+          {/* Capas del océano: límites reales a 200, 1,000, 4,000 y 6,000 m */}
+          {LAYERS.slice(1).map((l) => (
+            <path key={l.from} d={`M -2000 ${r1(yOf(l.from))} H 3000`} stroke="#bae6fd" strokeWidth="0.5" strokeDasharray="3 5" opacity={0.18 + 0.3 * overview} />
+          ))}
+          {/* Nieve marina: restos que caen despacio todo el tiempo */}
+          {SNOW.map((p, n) => {
+            const y = SURFACE + 6 + (((p.y + time * p.v) % 1) * (H - SURFACE - 6));
+            const deep = clamp((y - SURFACE) / 260);
+            return <circle key={n} cx={r1(p.x + Math.sin(time * 0.5 + n) * p.sway)} cy={r1(y)} r={p.r} fill="#e2e8f0" opacity={0.12 + 0.35 * deep} />;
+          })}
+          {/* Bioluminiscencia: donde ya no llega la luz, algunos animales brillan */}
+          {GLOW.map((g, n) => {
+            const on = Math.max(0, Math.sin(time * 1.6 + g.p)) ** 6;
+            return <circle key={n} cx={r1(g.x + Math.sin(time * 0.3 + n) * 4)} cy={r1(g.y)} r={0.8 + on * 1.4} fill={g.c} opacity={0.15 + on * 0.85} style={{ filter: `drop-shadow(0 0 ${2 + on * 3}px ${g.c})` }} />;
+          })}
+          {/* Superficie con oleaje */}
+          <path
+            d={`M -2000 ${SURFACE} ${Array.from({ length: 141 }, (_, k) => {
+              const x = -200 + k * 10;
+              return `L ${x} ${r1(SURFACE + Math.sin(x * 0.07 + time * 1.8) * 0.9 + Math.sin(x * 0.19 - time * 1.1) * 0.4)}`;
+            }).join(" ")} H 3000`}
+            stroke="#dbeafe"
+            strokeWidth="1"
+            fill="none"
+            opacity="0.85"
+          />
+          {/* Roca del fondo y su capa de sedimento */}
+          <path d={ROCK} fill="url(#cine-rock)" />
+          <path d={ROCK.slice(0, ROCK.indexOf(" V "))} fill="none" stroke="#8a7457" strokeWidth="1" opacity="0.55" />
+          {/* La ruta de tu inmersión, sobre el fondo */}
+          <path d={ROUTE} fill="none" stroke="#fbbf24" strokeWidth="1.3" strokeLinecap="round" opacity="0.9" style={{ filter: "drop-shadow(0 0 2px #f59e0b)" }} />
+          {/* Nombres de las capas, a la derecha (donde hay agua) */}
+          {LAYERS.map((l) => {
+            const hadal = l.from === 6000;
+            const y = hadal ? yOf(7800) : (yOf(l.from) + yOf(Math.min(l.to, 5700))) / 2 + 3;
             return (
-              <g key={l.id} opacity={0.35 + 0.65 * overview}>
-                <g transform={`translate(${x - (l.w * k) / 2} ${SURFACE}) scale(${k})`}>
-                  <path d={l.d} fill="#cbd5e1" stroke="#f8fafc" strokeWidth={0.6 / k} opacity="0.85" />
-                </g>
-                {/* Etiquetas escalonadas para que no se encimen */}
-                <line x1={x} y1={SURFACE - 4} x2={x} y2={SURFACE - 8 - n * 13} stroke="#e2e8f0" strokeWidth="0.6" opacity={overview * 0.7} />
-                <text x={x} y={SURFACE - 11 - n * 13} textAnchor="middle" fontSize="10" fontWeight="600" fill="#f1f5f9" opacity={overview}>
-                  {l.name[lang]}
-                </text>
-              </g>
+              <text key={l.from} x={hadal ? 868 : 990} y={r1(y)} textAnchor="end" fontSize="8" fontWeight="600" fill="#bae6fd" opacity={overview * 0.8}>
+                {l.name[lang]} · {l.from.toLocaleString("en-US")}–{l.to.toLocaleString("en-US")} m
+              </text>
             );
           })}
-          {/* Fondo del mar con su borde iluminado */}
-          <path d={`${SEABED} V ${H + 2000} H -2000 Z`} fill="#050505" />
-          <path d={SEABED} fill="none" stroke="#f59e0b" strokeWidth="2.4" style={{ filter: "drop-shadow(0 0 4px #f59e0b)" }} />
-          {/* El Everest cabría dentro de la Fosa de las Marianas (y aún le quedarían 2 km de agua encima) */}
-          <g opacity={overview * 0.95}>
-            <g transform={`translate(${PTS[last][0] - 62} ${yOf(MAX - 8849)}) scale(0.62 ${(yOf(MAX) - yOf(MAX - 8849)) / 100})`}>
-              <path d={EVEREST} fill="rgb(253 164 175 / 0.08)" stroke="#fda4af" strokeWidth={1.4} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />
-            </g>
-            <text x={PTS[last][0] - 40} y={yOf(MAX - 8849) - 10} textAnchor="end" fontSize="10" fontWeight="600" fill="#fda4af">
-              {t("El Everest (8,849 m) cabría aquí", "Mount Everest (8,849 m) would fit here")}
+          {/* La fosa existe porque aquí la placa del Pacífico se hunde bajo la de las Marianas */}
+          <g opacity={overview * 0.85}>
+            <text x={1000} y={yOf(6400)} textAnchor="end" fontSize="7.5" fill="#fcd9b6">
+              {t("Placa del Pacífico →", "Pacific Plate →")}
+            </text>
+            <text x={1000} y={yOf(6400) + 10} textAnchor="end" fontSize="7" fill="#fcd9b6" opacity="0.75">
+              {t("se hunde bajo la placa de las Marianas", "sinks beneath the Mariana Plate")}
             </text>
           </g>
+          <text x={PTS[last][0] + 22} y={H - 4} fontSize="7" fill="#94a3b8" opacity={overview * 0.7}>
+            {t("Profundidad en escala comprimida", "Depth shown on a compressed scale")}
+          </text>
           {/* Lecciones: hechas (verde), la actual (late) y las que faltan (apagadas); la batalla, en rojo */}
           {dots.map((d) => {
             const [x, y] = d.p;
@@ -361,10 +468,11 @@ function Cinematic({ mode, from, to, onClose, progress }: { mode: Mode; from: nu
             <g key={i}>
               <circle cx={x} cy={y} r={i <= Math.max(from, to) ? 3.4 : 2.4} fill={i === last ? "#ef4444" : i <= Math.max(from, to) ? "#fde68a" : "#78716c"} />
               {/* Tonga y Marianas están casi juntas: una etiqueta va a la izquierda y la otra a la derecha */}
+              {/* Superficie: arriba del agua. Plataforma: debajo de la ruta. Pendiente: a la izquierda, sobre la roca */}
               <text
-                x={i === last - 1 ? x - 6 : i === last ? x + 6 : x}
-                y={y + 15}
-                textAnchor={i === last - 1 ? "end" : i === last ? "start" : "middle"}
+                x={i === 0 ? x - 6 : i === last ? x + 6 : i <= 3 ? x : x - 9}
+                y={i === 0 ? SURFACE - 8 : i === last ? y + 15 : i <= 3 ? y + 14 : y + 3}
+                textAnchor={i === 0 || (i > 3 && i !== last) ? "end" : i === last ? "start" : "middle"}
                 fontSize="8"
                 fill="#e7e5e4"
                 opacity={overview * (i === to || i === from || i === 7 || i === last ? 1 : 0.55)}
@@ -374,8 +482,13 @@ function Cinematic({ mode, from, to, onClose, progress }: { mode: Mode; from: nu
             </g>
           ))}
           {/* El pez */}
-          <g transform={`translate(${fishX} ${fishY})`}>
-            <circle r="14" fill="#fde68a" opacity="0.15" />
+          <g transform={`translate(${r1(fishX)} ${r1(fishY)}) rotate(${r1(fishTilt)})`}>
+            {/* Burbujas que suben mientras nada */}
+            {[0, 1, 2, 3].map((k) => {
+              const ph = (time * 0.7 + k / 4) % 1;
+              return <circle key={k} cx={r1(-12 + Math.sin(time * 3 + k) * 1.5)} cy={r1(-3 - ph * 22)} r={0.6 + ph * 0.9} fill="none" stroke="#e0f2fe" strokeWidth="0.4" opacity={(1 - ph) * 0.7} />;
+            })}
+            <circle r="14" fill="#fde68a" opacity="0.12" />
             <foreignObject x={-16} y={-10} width={32} height={20}>
               <FishIcon creature={time < tl.morph + 1.1 || mode === "recorrido" ? oldC : newC} />
             </foreignObject>
