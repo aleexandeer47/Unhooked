@@ -1,15 +1,20 @@
-import { ArrowRight, CalendarDays, Mail, Megaphone, MessageSquare, PhoneCall, ScanSearch, Smartphone, Swords } from "lucide-react";
+import { ArrowRight, CalendarDays, Megaphone, PhoneCall, ScanSearch, Swords } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import { connection } from "next/server";
+import { Suspense, type CSSProperties } from "react";
 import { HeroPreview } from "@/components/landing/HeroPreview";
+import { QuickPlay } from "@/components/landing/QuickPlay";
 import { ReviewDemo } from "@/components/landing/ReviewDemo";
 import { ScamWall } from "@/components/landing/ScamWall";
 import { SignalCards } from "@/components/landing/SignalCards";
 import { UrlDissector } from "@/components/landing/UrlDissector";
 import { Mark } from "@/components/Mark";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
+import { caseForDay, publicDaily } from "@/lib/daily";
+import { dayKey } from "@/lib/dayKey";
 import { getT } from "@/lib/i18n-server";
+import { getCurrentUser } from "@/lib/server/session";
 import { getScenarios } from "@/lib/scenarios/data";
 import { alternatesFor } from "@/lib/seo";
 import { SITE } from "@/lib/site";
@@ -20,6 +25,15 @@ export async function generateMetadata(): Promise<Metadata> {
   return { alternates: await alternatesFor("") };
 }
 
+/** La estafa de hoy, para responder ahí mismo (cambia cada día: se arma por petición). */
+async function TodayCase() {
+  await connection();
+  const day = dayKey();
+  const { lang } = await getT();
+  const user = await getCurrentUser();
+  return <QuickPlay kase={publicDaily(caseForDay(day, lang))} loggedIn={!!user} day={day} />;
+}
+
 const Arrow = () => (
   <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" strokeWidth={2} aria-hidden />
 );
@@ -27,7 +41,6 @@ const Arrow = () => (
 export default async function Home() {
   const { lang, t } = await getT();
   const SCENARIOS = getScenarios(lang);
-  const phishingCount = SCENARIOS.filter((s) => s.verdict === "phishing").length;
 
   const B2B = [
     t("Plan Pro para cada persona de tu equipo", "Pro plan for everyone on your team"),
@@ -178,8 +191,13 @@ export default async function Home() {
         <section id="lupa" className="scroll-mt-20 overflow-x-clip">
           <div className="mx-auto max-w-[1200px] px-4 pb-24 pt-16 sm:px-6 sm:pt-24">
             <div data-enter className="mx-auto max-w-[720px] text-center">
-              <span style={i(0)} className="eyebrow">
-                {t("Simulador de phishing gratis", "Free phishing simulator")}
+              <span style={i(0)} className="eyebrow !inline-flex items-center gap-2">
+                {t("La estafa de hoy · hecho en El Salvador", "Today's scam · made in El Salvador")}
+                {/* Bandera dibujada: Windows no tiene emojis de banderas */}
+                <svg viewBox="0 0 3 2" className="h-3 w-[18px] rounded-[2px]" aria-hidden>
+                  <rect width="3" height="2" fill="#0047ab" />
+                  <rect y="0.667" width="3" height="0.667" fill="#fff" />
+                </svg>
               </span>
               <h1 style={i(1)} className="mt-4 font-display text-[clamp(2.5rem,6.5vw,3.5rem)] leading-[1.05]">
                 {t(
@@ -191,46 +209,22 @@ export default async function Home() {
                   </>,
                 )}
               </h1>
-              <p style={i(2)} className="mx-auto mt-6 max-w-[600px] text-lg leading-relaxed text-fog">
+              <p style={i(2)} className="mx-auto mt-5 max-w-[560px] text-lg leading-relaxed text-fog">
                 {t(
-                  `El “banco” que te bloquea la cuenta, el paquete retenido, tu hijo con número nuevo por WhatsApp. Aprende a detectar phishing, correos falsos y estafas por internet con ${SCENARIOS.length} mensajes ficticios, antes de que te pase de verdad.`,
-                  `The “bank” locking your account, the parcel on hold, your kid texting from a new number on WhatsApp. Learn to spot phishing and fake emails with ${SCENARIOS.length} fictional messages before it happens for real.`,
+                  "Este mensaje es como los que llegan todos los días por SMS, WhatsApp o correo. ¿Es estafa o es real?",
+                  "This message is like the ones that arrive every day by text, WhatsApp or email. Is it a scam or real?",
                 )}
               </p>
-              <div style={i(3)} className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-                <Link href="/simulador" className="btn btn-primary group h-12 px-6 text-base">
-                  {t("Empezar la prueba", "Start the test")}
-                  <Arrow />
-                </Link>
-                <Link href="#enlaces" className="btn btn-ghost h-12 px-6 text-base">
-                  {t("Disecciona un enlace", "Dissect a link")}
-                </Link>
-              </div>
-              {/* En lugar de avatares y estrellas inventadas: los canales reales que entrena */}
-              <div style={i(4)} className="mt-8 flex items-center justify-center gap-3">
-                <span className="flex" aria-hidden>
-                  {[Mail, MessageSquare, Smartphone].map((Icon, n) => (
-                    <span
-                      key={n}
-                      className={`grid h-10 w-10 place-items-center rounded-full border-2 border-desk bg-field text-brand ${n ? "-ml-3" : ""}`}
-                    >
-                      <Icon className="h-4 w-4" strokeWidth={1.75} />
-                    </span>
-                  ))}
-                </span>
-                <p className="text-left text-sm font-medium">
-                  {t(`${SCENARIOS.length} mensajes de correo, SMS y chat`, `${SCENARIOS.length} emails, texts and chats`)}
-                  <span className="block text-fog">
-                    {t(
-                      `${phishingCount} trampas · sin registro · 5 minutos`,
-                      `${phishingCount} traps · no sign-up · 5 minutes`,
-                    )}
-                  </span>
-                </p>
+              <div style={i(3)}>
+                <Suspense fallback={<div className="mx-auto mt-8 h-[300px] max-w-[560px] animate-pulse rounded-3xl bg-desk-3" />}>
+                  <TodayCase />
+                </Suspense>
               </div>
             </div>
 
-            <HeroPreview />
+            <div className="hidden sm:block">
+              <HeroPreview />
+            </div>
           </div>
         </section>
 

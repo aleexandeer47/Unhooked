@@ -96,23 +96,21 @@ export function Analytics() {
     <div
       role="dialog"
       aria-label={t("Aviso de cookies", "Cookie notice")}
-      className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-xl rounded-3xl border border-desk-line bg-desk-2 p-5 shadow-2xl sm:inset-x-6"
+      // Barra delgada abajo: no tapa el contenido (en celular ocupa una franja; en computadora, una esquina)
+      className="fixed inset-x-0 bottom-0 z-50 flex items-center gap-3 border-t border-desk-line bg-desk-2/95 px-4 py-2.5 shadow-2xl backdrop-blur sm:inset-x-auto sm:bottom-4 sm:left-4 sm:max-w-md sm:rounded-2xl sm:border"
     >
-      <p className="text-sm leading-relaxed text-graphite">
-        {t(
-          "Usamos Google Analytics para saber, de forma agregada, cómo se usa el sitio y mejorarlo. Solo lo activamos si aceptas. Puedes cambiar de opinión cuando quieras.",
-          "We use Google Analytics to understand, in aggregate, how the site is used and improve it. We only turn it on if you accept. You can change your mind anytime.",
-        )}{" "}
+      <p className="min-w-0 flex-1 text-xs leading-snug text-graphite">
+        {t("Usamos Google Analytics solo si aceptas.", "We use Google Analytics only if you accept.")}{" "}
         <Link href={LEGAL.cookies.path} className="font-medium text-chalk underline underline-offset-2">
-          {t("Más información", "Learn more")}
+          {t("Más info", "Learn more")}
         </Link>
       </p>
-      <div className="mt-4 flex flex-wrap gap-2">
-        <button type="button" onClick={() => setAnalyticsConsent("granted")} className="btn btn-primary h-10 px-5 text-sm">
-          {t("Aceptar", "Accept")}
-        </button>
-        <button type="button" onClick={() => setAnalyticsConsent("denied")} className="btn btn-ghost h-10 px-5 text-sm">
+      <div className="flex shrink-0 gap-1.5">
+        <button type="button" onClick={() => setAnalyticsConsent("denied")} className="btn btn-ghost h-9 px-3 text-xs">
           {t("Rechazar", "Reject")}
+        </button>
+        <button type="button" onClick={() => setAnalyticsConsent("granted")} className="btn btn-primary h-9 px-3 text-xs">
+          {t("Aceptar", "Accept")}
         </button>
       </div>
     </div>

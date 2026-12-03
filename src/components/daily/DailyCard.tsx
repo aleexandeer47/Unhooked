@@ -159,7 +159,7 @@ export function DailyCard({
             <p className="mb-3 mt-1 text-sm text-fog">{t("Reta a alguien con el caso de hoy:", "Challenge someone with today's case:")}</p>
             <ShareButtons
               compact
-              path="/diaria"
+              path={`/diaria?d=${dayKey()}`}
               text={t(
                 `¿Es trampa o es real? Hoy ${done.correct ? "acerté" : "fallé"} la estafa del día de ${SITE.name}. ¿Y tú?`,
                 `Scam or real? Today I ${done.correct ? "got" : "missed"} the ${SITE.name} scam of the day. What about you?`,

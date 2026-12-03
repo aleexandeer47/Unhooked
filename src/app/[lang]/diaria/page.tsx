@@ -14,9 +14,14 @@ import { getCurrentUser } from "@/lib/server/session";
 import { alternatesFor } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { t } = await getT();
+  const { lang, t } = await getT();
+  // La imagen muestra el caso de hoy: con la fecha en la dirección, WhatsApp y Facebook no reusan la de ayer
+  await connection();
+  const image = { url: `/${lang}/diaria/opengraph-image?d=${dayKey()}`, width: 1200, height: 630 };
   return {
     alternates: await alternatesFor("/diaria"),
+    openGraph: { images: [image] },
+    twitter: { card: "summary_large_image", images: [image] },
     title: t("La estafa del día: ¿sabrías si este mensaje es estafa?", "Scam of the day: could you tell if this message is a scam?"),
     description: t(
       "Un mensaje nuevo cada día por SMS, WhatsApp o correo: descubre si es estafa o real en 30 segundos y aprende a detectar el phishing. Gratis.",
