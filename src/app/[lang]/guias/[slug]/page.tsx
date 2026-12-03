@@ -98,18 +98,20 @@ export default async function GuiaPage({ params }: PageProps<"/[lang]/guias/[slu
           </div>
         </section>
 
-        <section className="mt-10 border-t border-desk-line pt-6 text-sm text-fog">
-          <h2 className="font-semibold text-chalk">{t("Fuentes", "Sources")}</h2>
-          <ul className="mt-2 space-y-1.5">
-            {g.sources.map((s) => (
-              <li key={s.url}>
-                <a href={s.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-brand">
-                  {s.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
+        {g.sources.length > 0 && (
+          <section className="mt-10 border-t border-desk-line pt-6 text-sm text-fog">
+            <h2 className="font-semibold text-chalk">{t("Fuentes", "Sources")}</h2>
+            <ul className="mt-2 space-y-1.5">
+              {g.sources.map((s) => (
+                <li key={s.url}>
+                  <a href={s.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-brand">
+                    {s.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </article>
     </PageShell>
   );
