@@ -7,22 +7,28 @@ import { GUIDES } from "@/lib/guides";
 import { getLang } from "@/lib/i18n-server";
 import { SITE } from "@/lib/site";
 
-/** Páginas públicas que deben salir en Google (con su prioridad en el sitemap). */
-export const PUBLIC_PAGES: { path: string; priority: number }[] = [
+// La guía más reciente: es lo último que cambió en /guias
+const newestGuide = GUIDES.map((g) => g.published).sort().at(-1);
+
+/**
+ * Páginas públicas que deben salir en Google (con su prioridad en el sitemap).
+ * lastmod: cuándo cambió el contenido (AAAA-MM-DD). "hoy" = cambia cada día. Sin fecha si no la sabemos con certeza:
+ * Google ignora las fechas de un sitio si descubre que no son reales.
+ */
+export const PUBLIC_PAGES: { path: string; priority: number; lastmod?: string | "hoy" }[] = [
   { path: "", priority: 1 },
   { path: "/simulador", priority: 0.9 },
   { path: "/revisar", priority: 0.9 },
   { path: "/ruta", priority: 0.8 },
-  { path: "/diaria", priority: 0.8 },
+  { path: "/diaria", priority: 0.8, lastmod: "hoy" },
   { path: "/bandeja", priority: 0.7 },
   { path: "/llamadas", priority: 0.7 },
-  { path: "/alertas", priority: 0.7 },
+  { path: "/alertas", priority: 0.7, lastmod: "hoy" },
   { path: "/mayores", priority: 0.7 },
-  { path: "/guias", priority: 0.7 },
-  ...GUIDES.map((g) => ({ path: `/guias/${g.slug}`, priority: 0.8 })),
+  { path: "/guias", priority: 0.7, lastmod: newestGuide },
+  ...GUIDES.map((g) => ({ path: `/guias/${g.slug}`, priority: 0.8, lastmod: g.published })),
   { path: "/reto", priority: 0.6 },
-  { path: "/ranking", priority: 0.6 },
-  { path: "/tienda", priority: 0.5 },
+  { path: "/ranking", priority: 0.6, lastmod: "hoy" },
   { path: "/tienda", priority: 0.5 },
   { path: "/ia", priority: 0.6 },
   { path: "/planes", priority: 0.6 },
@@ -71,10 +77,11 @@ export const languageUrls = (path: string) => ({
  * Sin hreflang: ese enlace entre idiomas ya va en el <head> de cada página (alternatesFor), y
  * ponerlo también aquí hace que el navegador muestre el sitemap como texto suelto.
  */
-export function sitemapEntries(only?: Lang) {
-  return PUBLIC_PAGES.flatMap(({ path, priority }) =>
+export function sitemapEntries(only?: Lang, today?: string) {
+  return PUBLIC_PAGES.flatMap(({ path, priority, lastmod }) =>
     LANGS.filter((l) => !only || l === only).map((lang) => ({
       url: absolute(`/${lang}${path}`),
+      ...((lastmod === "hoy" ? today : lastmod) ? { lastModified: (lastmod === "hoy" ? today : lastmod)! } : {}),
       changeFrequency: (path === "/diaria" || path === "/alertas" || path === "/ranking" ? "daily" : "weekly") as
         | "daily"
         | "weekly",
@@ -86,12 +93,13 @@ export function sitemapEntries(only?: Lang) {
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
 /** Respuesta XML del sitemap de un idioma (src/app/sitemap-es.xml y sitemap-en.xml). */
-export function langSitemapResponse(lang: Lang) {
-  const urls = sitemapEntries(lang)
+export function langSitemapResponse(lang: Lang, today?: string) {
+  const urls = sitemapEntries(lang, today)
     .map((e) =>
       [
         "<url>",
         `<loc>${esc(e.url)}</loc>`,
+        ...("lastModified" in e ? [`<lastmod>${e.lastModified}</lastmod>`] : []),
         `<changefreq>${e.changeFrequency}</changefreq>`,
         `<priority>${e.priority}</priority>`,
         "</url>",
