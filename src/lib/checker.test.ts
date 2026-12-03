@@ -76,6 +76,21 @@ describe("¿Es estafa? (reglas)", () => {
     expect(checkMessage("Do you need a ride tomorrow? Comment below if you're coming to the meetup").risk).toBe("bajo");
   });
 
+  it("reconoce los nuevos estilos: QR, recibo con teléfono, macros y cambio de cuenta", () => {
+    expect(ids("Escanea este código QR con tu celular e inicia sesión antes de las 6")).toContain("qr");
+    expect(ids("Scan this QR code to reactivate your account")).toContain("qr");
+    expect(ids("Hoy se cargarán $389.99. Si no reconoce este cargo, llame al +1 888 555 0177 para cancelarlo")).toEqual(expect.arrayContaining(["callback"]));
+    expect(ids("If you don't recognize this charge, call +1 888 555 0177")).toContain("callback");
+    expect(checkMessage("El archivo está protegido: la contraseña es 2026. Toque Habilitar contenido. CV.zip").risk).toBe("alto");
+    expect(ids("CV adjunto. La contraseña es 2026")).toContain("macros");
+    expect(ids("Si no reconocen este cargo, llámenos")).toContain("callback");
+    expect(ids("Please pay this invoice into our new account at another bank")).toContain("account-change");
+    expect(ids("Le informamos que cambiamos de banco, pague a la cuenta nueva")).toContain("account-change");
+    // Mensajes normales no se marcan
+    expect(checkMessage("Te llamo mañana para ver lo del contrato").risk).toBe("bajo");
+    expect(checkMessage("Abre la cámara y mira el menú del restaurante").risk).toBe("bajo");
+  });
+
   it("cada señal tiene explicación en los dos idiomas", () => {
     expect(Object.keys(FLAG_TEXT.en).sort()).toEqual(Object.keys(FLAG_TEXT.es).sort());
   });
